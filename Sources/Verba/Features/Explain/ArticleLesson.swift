@@ -8,6 +8,10 @@ struct ArticleLesson: Equatable {
     let results: [String]
     /// Short step names in order. Empty when there is nothing worth drawing.
     let diagram: [String]
+    /// Three to six words naming the subject. Empty when the model gave none.
+    var title = ""
+    /// The single most important result. Empty when the model gave none.
+    var headline = ""
 
     private static let notStated = "Not stated."
     private static let maxNodes = 6
@@ -15,9 +19,11 @@ struct ArticleLesson: Equatable {
     private static let oneLineLimit = 72
 
     private enum Section: Hashable {
+        case title
         case about
         case how
         case results
+        case headline
         case diagram
     }
 
@@ -52,14 +58,21 @@ struct ArticleLesson: Equatable {
             about: about,
             how: how,
             results: results,
-            diagram: nodes(from: sections[.diagram] ?? [], fallback: how)
+            diagram: nodes(from: sections[.diagram] ?? [], fallback: how),
+            title: oneLine(sections[.title]),
+            headline: oneLine(sections[.headline])
         )
+    }
+
+    private static func oneLine(_ lines: [String]?) -> String {
+        (lines ?? []).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
     }
 
     private static func header(in line: String) -> (section: Section, rest: String)? {
         let lowered = line.lowercased()
         let labels: [(name: String, section: Section)] = [
-            ("about", .about), ("how", .how), ("results", .results), ("result", .results), ("diagram", .diagram)
+            ("title", .title), ("about", .about), ("how", .how), ("results", .results), ("result", .results),
+            ("headline", .headline), ("diagram", .diagram)
         ]
         for label in labels where lowered.hasPrefix(label.name + ":") {
             let rest = String(line.dropFirst(label.name.count + 1)).trimmingCharacters(in: .whitespaces)

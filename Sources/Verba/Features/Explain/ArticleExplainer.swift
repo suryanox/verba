@@ -13,6 +13,11 @@ struct ArticleExplanation: Equatable {
         let heading = title.isEmpty ? (url.host ?? url.absoluteString) : title
         return "\(heading)\n\(url.absoluteString)\n\n\(lesson?.formatted() ?? text)"
     }
+
+    /// What the whiteboard draws, when the reply was structured enough to draw.
+    var diagram: DiagramContent? {
+        lesson.flatMap { DiagramContent(lesson: $0, fallbackTitle: title) }
+    }
 }
 
 enum ArticleURL {

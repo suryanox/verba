@@ -38,8 +38,8 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var promptText = ""
     /// What the link explainer is doing right now, like "Reading the page…".
     @Published private(set) var linkStatus = ""
-    /// Short step names for the flow diagram drawn after explaining a link, in order. Empty when there is none.
-    @Published private(set) var diagram: [String] = []
+    /// What the whiteboard shows after explaining a link. Nil when there is nothing to draw.
+    @Published private(set) var diagram: DiagramContent?
     /// True when the current error is about speech permissions, so the banner can offer to open Settings.
     @Published private(set) var errorOpensSettings = false
 
@@ -239,7 +239,7 @@ final class ComposerViewModel: ObservableObject {
             return
         }
         saveVersion("Before link explanation")
-        diagram = []
+        diagram = nil
         phase = .enhancing(.explainArticle)
         Task { [weak self] in
             guard let self else { return }
@@ -249,7 +249,7 @@ final class ComposerViewModel: ObservableObject {
                     self?.linkStatus = status
                 }
                 append(result.formatted)
-                diagram = result.lesson?.diagram ?? []
+                diagram = result.diagram
                 phase = .ready
                 mode = .normal
                 saveVersion("Link explanation")
@@ -345,7 +345,7 @@ final class ComposerViewModel: ObservableObject {
     // MARK: - Errors and settings
 
     func dismissDiagram() {
-        diagram = []
+        diagram = nil
     }
 
     func dismissError() {

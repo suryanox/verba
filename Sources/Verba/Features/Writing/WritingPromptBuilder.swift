@@ -68,11 +68,13 @@ struct WritingPromptBuilder {
 
         Answer in exactly this format, in plain text with no markdown symbols:
 
+        Title: three to six words naming the subject
         About: one or two short sentences saying what this is really about and why it matters.
         How:
         - three to five short steps, in order, showing how they did it or how it works
         Results:
         - two to four short lines saying what they found or what came out of it
+        Headline: the single most important result in under eight words, with numbers if the article has them
         Diagram: three to five very short step names (two to four words each) separated by ">"
 
         Rules:
@@ -84,7 +86,7 @@ struct WritingPromptBuilder {
         - If the article does not say how it was done, or what the results were, write "Not stated." \
         for that part instead of guessing.
         - The Diagram steps must follow the same order as the How steps.
-        - Keep the whole answer under 150 words.
+        - Keep the whole answer under 170 words.
 
         Article:
         \(article)

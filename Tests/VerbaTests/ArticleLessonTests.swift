@@ -167,10 +167,10 @@ func explainWritesLessonAndDiagram() async throws {
     #expect(model.text.contains("Tumor study\nhttps://example.com/tumors"))
     #expect(model.text.contains("How they did it"))
     #expect(model.text.contains("What they found"))
-    #expect(model.diagram == ["Collect scans", "Train model", "Test on new scans"])
+    #expect(model.diagram?.steps.map(\.name) == ["Collect scans", "Train model", "Test on new scans"])
 
     model.dismissDiagram()
-    #expect(model.diagram.isEmpty)
+    #expect(model.diagram == nil)
 }
 
 @Test("If the model ignores the format, its reply is kept as plain text with no diagram")
@@ -182,16 +182,18 @@ func explainFallsBackToPlainText() async throws {
     await waitUntilIdle(model)
 
     #expect(model.text.hasSuffix("Networks move data in small packets."))
-    #expect(model.diagram.isEmpty)
+    #expect(model.diagram == nil)
 }
 
 @Test("The explanation prompt asks for the fixed format and forbids guessing")
 func strictPromptFormat() {
     let prompt = WritingPromptBuilder().prompt(for: .explainArticle, text: "Some article")
 
+    #expect(prompt.contains("Title:"))
     #expect(prompt.contains("About:"))
     #expect(prompt.contains("How:"))
     #expect(prompt.contains("Results:"))
+    #expect(prompt.contains("Headline:"))
     #expect(prompt.contains("Diagram:"))
     #expect(prompt.contains("Not stated."))
     #expect(prompt.contains("Never invent details"))

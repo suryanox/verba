@@ -47,7 +47,7 @@ make icon    # regenerate the app icon
 - **Focus mode:** the toolbar fades while you type and returns when you move the mouse.
 - **Three modes:** a switcher at the bottom picks **Write**, **Ask AI**, or **Explain**, and the controls below it change to match.
 - **Ask AI:** dictate a prompt and the on-device AI's answer is added to your document.
-- **Explain:** paste an article link and get a plain-language lesson in a fixed shape (what it's about, how they did it, what they found), plus a whiteboard-style diagram of the steps, like a patient teacher explaining it to a beginner.
+- **Explain:** paste an article link and get a plain-language lesson in a fixed shape (what it's about, how they did it, what they found), plus a whiteboard you can take in at a glance: what it is, the steps with pictures and captions, and the result. Copy it as an image.
 - **Drafts autosave** and can be exported as plain text with `⌘S`.
 
 ## Architectural direction

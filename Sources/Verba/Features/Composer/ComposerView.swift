@@ -6,6 +6,7 @@ struct ComposerView: View {
     @ObservedObject var preferences: ComposerPreferences
 
     @State private var showSettings = false
+    @State private var showDiagram = false
     @State private var chromeVisible = true
 
     private var theme: ComposerTheme {
@@ -26,13 +27,7 @@ struct ComposerView: View {
         let controls: CGFloat = model.mode == .explain ? 132 : 150
         var hasStatusCard = model.isPromptActive || model.isLinkActive
         if case .error = model.phase { hasStatusCard = true }
-        return controls + (hasStatusCard ? 84 : 0) + diagramHeight
-    }
-
-    /// The whiteboard is taller when it needs two rows of steps.
-    private var diagramHeight: CGFloat {
-        if model.diagram.isEmpty { return 0 }
-        return model.diagram.count <= 4 ? 170 : 270
+        return controls + (hasStatusCard ? 84 : 0)
     }
 
     private var editorStyle: EditorStyle {
@@ -61,7 +56,6 @@ struct ComposerView: View {
                 errorBanner
                 promptCard
                 linkCard
-                diagramCard
                 bottomControls
             }
             .padding(.horizontal, 24)
@@ -83,6 +77,14 @@ struct ComposerView: View {
         .onContinuousHover { phase in
             if case .active = phase {
                 chromeVisible = true
+            }
+        }
+        .onChange(of: model.diagram) { _, newValue in
+            showDiagram = newValue != nil
+        }
+        .sheet(isPresented: $showDiagram) {
+            if let content = model.diagram {
+                DiagramSheet(content: content, theme: theme) { showDiagram = false }
             }
         }
     }
@@ -197,14 +199,6 @@ struct ComposerView: View {
     // MARK: - Explain a link
 
     @ViewBuilder
-    private var diagramCard: some View {
-        if !model.diagram.isEmpty {
-            DiagramCard(theme: theme, steps: model.diagram) { model.dismissDiagram() }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-
-    @ViewBuilder
     private var linkCard: some View {
         if model.isLinkActive {
             ActivityCard(
@@ -234,6 +228,10 @@ struct ComposerView: View {
                 .monospacedDigit()
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
+
+            if model.diagram != nil {
+                headerButton("Show diagram", icon: "pencil.and.scribble") { showDiagram = true }
+            }
 
             headerButton("Export as text  ⌘S", icon: "square.and.arrow.down") { model.exportDocument() }
                 .keyboardShortcut("s", modifiers: .command)
