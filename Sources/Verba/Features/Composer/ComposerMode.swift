@@ -6,4 +6,6 @@ enum ComposerMode: Equatable {
     case prompt
     /// Explaining an article link: just the link field.
     case explain
+    /// Voice-only conversation with research-backed, 7-C's text replies and preserved history.
+    case discuss
 }

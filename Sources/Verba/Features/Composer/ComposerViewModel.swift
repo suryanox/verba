@@ -31,7 +31,7 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var phase: ComposerPhase = .ready
     @Published private(set) var hasCopied = false
     /// Newest first.
-    @Published private(set) var history: [DocumentVersion] = []
+    @Published var history: [DocumentVersion] = []
     /// Which kind of work the person is doing. The bottom controls change to match.
     @Published var mode: ComposerMode = .normal
     /// The prompt being dictated, or answered, in prompt mode.
@@ -39,14 +39,25 @@ final class ComposerViewModel: ObservableObject {
     /// What the link explainer is doing right now, like "Reading the page…".
     @Published private(set) var linkStatus = ""
     /// What the whiteboard shows after explaining a link. Nil when there is nothing to draw.
-    @Published private(set) var diagram: DiagramContent?
+    @Published var diagram: DiagramContent?
     /// True when the current error is about speech permissions, so the banner can offer to open Settings.
     @Published private(set) var errorOpensSettings = false
+    /// Conversation turns in Discuss mode, oldest first.
+    @Published var discussion: [DiscussionTurn] = []
+    /// Live speech text being captured in Discuss mode before sending.
+    @Published var discussDraftText = ""
+    /// The spoken message currently being researched and answered in Discuss mode.
+    @Published var discussPendingMessage = ""
+    /// Live status shown while Discuss mode researches and synthesizes a reply.
+    @Published var discussStatus = ""
+    /// When true and the draft is non-empty, Discuss mode shares the draft as context.
+    @Published var includeDraftInDiscussion = false
 
     private let liveSpeech: LiveSpeechSession
-    private let writingAssistant: WritingAssistant
-    private let articleFetcher: any ArticleFetching
-    private let store: ComposerStore
+    let writingAssistant: WritingAssistant
+    let articleFetcher: any ArticleFetching
+    let researchFetcher: any ResearchFetching
+    let store: ComposerStore
     private var baseText = ""
     private var recordingGeneration = 0
     private var draftTask: Task<Void, Never>?
@@ -56,15 +67,18 @@ final class ComposerViewModel: ObservableObject {
         liveSpeech: LiveSpeechSession = SpeechLiveSession(),
         writingAssistant: WritingAssistant? = nil,
         articleFetcher: any ArticleFetching = URLSessionArticleFetcher(),
+        researchFetcher: any ResearchFetching = WebResearchFetcher(),
         defaults: UserDefaults = .standard
     ) {
         self.liveSpeech = liveSpeech
         self.writingAssistant = writingAssistant ?? WritingAssistantFactory.make()
         self.articleFetcher = articleFetcher
+        self.researchFetcher = researchFetcher
         store = ComposerStore(defaults: defaults)
         text = store.loadText()
         title = store.loadTitle()
         history = store.loadHistory()
+        discussion = store.loadDiscussion()
     }
 
     // MARK: - State
@@ -99,6 +113,14 @@ final class ComposerViewModel: ObservableObject {
         phase == .enhancing(.explainArticle)
     }
 
+    var isDiscussMode: Bool {
+        mode == .discuss
+    }
+
+    var isDiscussActive: Bool {
+        (isDiscussMode && isRecording) || phase == .enhancing(.discuss)
+    }
+
     /// In prompt mode, dictation is sent to the on-device AI as an instruction instead of being typed in.
     var isPromptMode: Bool {
         get { mode == .prompt }
@@ -126,10 +148,13 @@ final class ComposerViewModel: ObservableObject {
     func startRecording() {
         recordingGeneration += 1
         let generation = recordingGeneration
-        let isPrompt = isPromptMode
-        if isPrompt {
+        let capturedMode = mode
+        switch capturedMode {
+        case .prompt:
             promptText = ""
-        } else {
+        case .discuss:
+            discussDraftText = ""
+        case .normal, .explain:
             saveVersion("Before dictation")
             baseText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -141,7 +166,7 @@ final class ComposerViewModel: ObservableObject {
                 let partialTexts = try await liveSpeech.start()
                 for await partialText in partialTexts {
                     guard recordingGeneration == generation, isRecording else { return }
-                    receive(partialText, isPrompt: isPrompt)
+                    receive(partialText, for: capturedMode)
                 }
                 guard recordingGeneration == generation, isRecording else {
                     liveSpeech.stop()
@@ -154,11 +179,14 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    /// Routes live speech to the prompt card in prompt mode, or into the document otherwise.
-    private func receive(_ partialText: String, isPrompt: Bool) {
-        if isPrompt {
+    /// Routes live speech to the active mode's surface or into the document.
+    private func receive(_ partialText: String, for capturedMode: ComposerMode) {
+        switch capturedMode {
+        case .prompt:
             promptText = partialText
-        } else {
+        case .discuss:
+            discussDraftText = partialText
+        case .normal, .explain:
             let separator = baseText.isEmpty ? "" : " "
             text = baseText + separator + partialText
         }
@@ -172,20 +200,24 @@ final class ComposerViewModel: ObservableObject {
         baseText = ""
         phase = .ready
 
-        if isPromptMode {
+        switch mode {
+        case .prompt:
             sendPrompt(promptText.trimmingCharacters(in: .whitespacesAndNewlines))
-        } else {
+        case .discuss:
+            sendDiscussionMessage(discussDraftText.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .normal, .explain:
             saveVersion("Dictation")
         }
     }
 
-    /// Stops listening in prompt mode without sending anything to the AI.
+    /// Stops listening without sending anything to the AI.
     func cancelPrompt() {
         guard isRecording else { return }
 
         recordingGeneration += 1
         liveSpeech.stop()
         promptText = ""
+        discussDraftText = ""
         phase = .ready
     }
 
@@ -260,12 +292,16 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    private func append(_ block: String) {
+    func append(_ block: String) {
         let existing = text.trimmingCharacters(in: .whitespacesAndNewlines)
         text = existing.isEmpty ? block : existing + "\n\n" + block
     }
 
-    private func fail(_ error: Error, opensSettings: Bool = false) {
+    func setPhase(_ newPhase: ComposerPhase) {
+        phase = newPhase
+    }
+
+    func fail(_ error: Error, opensSettings: Bool = false) {
         errorOpensSettings = opensSettings
         phase = .error(error.localizedDescription)
     }
@@ -279,36 +315,9 @@ final class ComposerViewModel: ObservableObject {
         case .answerPrompt: "prompt"
         case .condenseNotes: "notes"
         case .explainArticle: "link explanation"
+        case .planResearch: "research"
+        case .discuss: "discussion"
         }
-    }
-
-    // MARK: - History
-
-    /// Stores a snapshot unless it is empty or identical to the newest one.
-    func saveVersion(_ label: String) {
-        guard hasContent, history.first?.text != text else { return }
-        let version = DocumentVersion(id: UUID(), date: .now, label: label, text: text)
-        history.insert(version, at: 0)
-        if history.count > ComposerStore.historyLimit {
-            history.removeLast(history.count - ComposerStore.historyLimit)
-        }
-        store.saveHistory(history)
-    }
-
-    func restore(_ version: DocumentVersion) {
-        guard canRestoreHistory else { return }
-        saveVersion("Before restore")
-        text = version.text
-    }
-
-    func deleteVersion(_ version: DocumentVersion) {
-        history.removeAll { $0.id == version.id }
-        store.saveHistory(history)
-    }
-
-    func clearHistory() {
-        history = []
-        store.saveHistory(history)
     }
 
     // MARK: - Document
@@ -332,30 +341,6 @@ final class ComposerViewModel: ObservableObject {
         baseText = ""
         phase = .ready
         hasCopied = false
-    }
-
-    func exportDocument() {
-        do {
-            try DocumentExporter.export(text: text, title: title)
-        } catch {
-            fail(error)
-        }
-    }
-
-    // MARK: - Errors and settings
-
-    func dismissDiagram() {
-        diagram = nil
-    }
-
-    func dismissError() {
-        if case .error = phase {
-            phase = .ready
-        }
-    }
-
-    func openSpeechSettings() {
-        SystemSettings.openSpeechRecognition()
     }
 
     // MARK: - Persistence

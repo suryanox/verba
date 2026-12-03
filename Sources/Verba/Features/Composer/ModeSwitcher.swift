@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Picks what you're doing: writing, asking the AI, or explaining a link.
+/// Picks what you're doing: writing, asking the AI, explaining a link, or discussing by voice.
 /// It stays on screen in every mode, and the controls below it change to match.
 struct ModeSwitcher: View {
     @ObservedObject var model: ComposerViewModel
@@ -20,6 +20,13 @@ struct ModeSwitcher: View {
                 icon: "graduationcap",
                 help: "Explain an article link in plain words  ⌘L",
                 shortcut: KeyboardShortcut("l", modifiers: .command)
+            )
+            segment(
+                .discuss,
+                title: "Discuss",
+                icon: "bubble.left.and.bubble.right",
+                help: "Voice-only discussion with context and research  ⌘D",
+                shortcut: KeyboardShortcut("d", modifiers: .command)
             )
         }
         .padding(3)

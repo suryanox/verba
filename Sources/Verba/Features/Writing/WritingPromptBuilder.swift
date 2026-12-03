@@ -10,6 +10,10 @@ struct WritingPromptBuilder {
             return notesPrompt(for: text)
         case .explainArticle:
             return teacherPrompt(for: text)
+        case .planResearch:
+            return researchPlanPrompt(for: text)
+        case .discuss:
+            return discussPrompt(for: text)
         case .improveGrammar:
             instruction = "Correct grammar, spelling, punctuation, and awkward phrasing."
         case .professionalize:
@@ -90,6 +94,44 @@ struct WritingPromptBuilder {
 
         Article:
         \(article)
+        """
+    }
+
+    private func researchPlanPrompt(for context: String) -> String {
+        """
+        Decide whether answering the user's latest message requires external factual research.
+
+        Resolve pronouns or follow-up references using the conversation history.
+        Reply with exactly ONE line and nothing else:
+        - SEARCH: <2 to 6 focused search keywords> — when facts, definitions, people, events, \
+        science, technology, comparisons, or verification would make the answer smarter and more accurate.
+        - NONE — only when the request is purely conversational, asks to rephrase your previous reply, \
+        or depends solely on the existing conversation or draft.
+
+        \(context)
+        """
+    }
+
+    private func discussPrompt(for context: String) -> String {
+        """
+        You are Verba in Discuss mode: an intelligent, analytical, well-researched conversational partner.
+
+        Think carefully, verify facts against the Research Notes below first, and only then respond.
+        Your reply must follow all 7 C's of English communication:
+        1. Clear: use plain, unambiguous wording and direct structure.
+        2. Concise: keep it brief (usually 2 to 5 sentences or tight bullets) with zero filler or preamble.
+        3. Concrete: give specific facts, numbers, and examples instead of vague generalities.
+        4. Correct: stay faithful to verified facts and conversation context; use exact grammar and punctuation.
+        5. Coherent: connect logically to the prior turns in the conversation history.
+        6. Complete: answer the full question, and state uncertainty plainly if research is incomplete.
+        7. Courteous: keep a calm, respectful, constructive tone.
+
+        Rules:
+        - The user's message was spoken by voice; ignore filler words and minor speech-to-text glitches.
+        - Never invent facts, numbers, quotes, or sources.
+        - Return only your reply text, without quotation marks or meta-commentary.
+
+        \(context)
         """
     }
 }

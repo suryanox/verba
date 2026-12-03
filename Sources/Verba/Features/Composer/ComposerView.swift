@@ -15,7 +15,7 @@ struct ComposerView: View {
 
     /// In focus mode the header and toolbar fade out while typing and return when the mouse moves.
     private var isChromeHidden: Bool {
-        guard preferences.focusMode, !chromeVisible, !showSettings else { return false }
+        guard model.mode != .discuss, preferences.focusMode, !chromeVisible, !showSettings else { return false }
         if case .error = model.phase {
             return false
         }
@@ -91,19 +91,28 @@ struct ComposerView: View {
 
     // MARK: - Editor
 
+    @ViewBuilder
     private var editor: some View {
-        ZStack(alignment: .top) {
-            NativeTextEditor(
-                text: $model.text,
-                style: editorStyle,
-                isDictating: model.isRecording,
-                onUserEdit: { model.exitMode() },
-                topChromeHeight: isChromeHidden ? 0 : 52,
-                bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
+        if model.mode == .discuss {
+            DiscussView(
+                model: model,
+                preferences: preferences,
+                bottomChromeHeight: bottomChromeHeight
             )
+        } else {
+            ZStack(alignment: .top) {
+                NativeTextEditor(
+                    text: $model.text,
+                    style: editorStyle,
+                    isDictating: model.isRecording,
+                    onUserEdit: { model.exitMode() },
+                    topChromeHeight: isChromeHidden ? 0 : 52,
+                    bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
+                )
 
-            if model.text.isEmpty {
-                placeholder
+                if model.text.isEmpty {
+                    placeholder
+                }
             }
         }
     }
@@ -141,6 +150,8 @@ struct ComposerView: View {
             if !model.isLinkActive {
                 ExplainBar(model: model, theme: theme).transition(.opacity)
             }
+        case .discuss:
+            DiscussBar(model: model, theme: theme).transition(.opacity)
         }
     }
 
@@ -235,7 +246,7 @@ struct ComposerView: View {
 
             headerButton("Export as text  ⌘S", icon: "square.and.arrow.down") { model.exportDocument() }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(model.text.isEmpty)
+                .disabled(model.text.isEmpty || model.mode == .discuss)
 
             headerButton("Appearance", icon: "textformat.size") { showSettings.toggle() }
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) {
@@ -262,6 +273,12 @@ struct ComposerView: View {
     }
 
     private var statsText: String {
+        if model.mode == .discuss {
+            let exchanges = model.discussion.count / 2
+            guard exchanges > 0 else { return "Voice discussion" }
+            let noun = exchanges == 1 ? "turn" : "turns"
+            return "\(exchanges) \(noun)"
+        }
         let words = model.text.wordCount
         guard words > 0 else { return "0 words" }
         let noun = words == 1 ? "word" : "words"

@@ -11,6 +11,10 @@ enum WritingAction: Equatable, Sendable {
     case condenseNotes
     /// Explains an article like a patient teacher talking to a complete beginner.
     case explainArticle
+    /// Decides what search query (if any) is needed before answering in Discuss mode.
+    case planResearch
+    /// Replies in Discuss mode using conversation history, research notes, and the 7 C's of English.
+    case discuss
 }
 
 @MainActor

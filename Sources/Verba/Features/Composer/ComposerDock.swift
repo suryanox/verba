@@ -170,13 +170,13 @@ struct DictationButton: View {
                 if case let .recording(startedAt) = model.phase {
                     WaveformView(color: .white)
                     timer(since: startedAt)
-                    Text(model.isPromptMode ? "Send" : "Stop")
+                    Text(recordingLabel)
                         .font(.system(size: 12.5, weight: .semibold))
                 } else {
-                    Image(systemName: model.isPromptMode ? "sparkles" : "mic.fill")
+                    Image(systemName: idleIcon)
                         .font(.system(size: 14, weight: .semibold))
                     if showTitle {
-                        Text(model.isPromptMode ? "Ask AI" : "Dictate")
+                        Text(idleLabel)
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                 }
@@ -199,11 +199,42 @@ struct DictationButton: View {
         .help(helpText)
     }
 
+    private var idleIcon: String {
+        switch model.mode {
+        case .prompt: "sparkles"
+        case .discuss: "waveform"
+        case .normal, .explain: "mic.fill"
+        }
+    }
+
+    private var idleLabel: String {
+        switch model.mode {
+        case .prompt: "Ask AI"
+        case .discuss: model.discussion.isEmpty ? "Speak" : "Follow up"
+        case .normal, .explain: "Dictate"
+        }
+    }
+
+    private var recordingLabel: String {
+        switch model.mode {
+        case .prompt, .discuss: "Send"
+        case .normal, .explain: "Stop"
+        }
+    }
+
     private var helpText: String {
         if model.isRecording {
-            return model.isPromptMode ? "Send prompt  ⌥Space" : "Stop dictation  ⌥Space"
+            return switch model.mode {
+            case .prompt: "Send prompt  ⌥Space"
+            case .discuss: "Send voice message  ⌥Space"
+            case .normal, .explain: "Stop dictation  ⌥Space"
+            }
         }
-        return model.isPromptMode ? "Dictate a prompt  ⌥Space" : "Start dictation  ⌥Space"
+        return switch model.mode {
+        case .prompt: "Dictate a prompt  ⌥Space"
+        case .discuss: "Speak to Verba  ⌥Space"
+        case .normal, .explain: "Start dictation  ⌥Space"
+        }
     }
 
     private func timer(since startedAt: Date) -> some View {
