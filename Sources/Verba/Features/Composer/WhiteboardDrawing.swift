@@ -81,18 +81,18 @@ extension WhiteboardView {
     private func drawArrows(_ context: inout GraphicsContext) {
         for index in 0..<max(content.steps.count - 1, 0) {
             let from = layout.cardFrame(index)
-            let to = layout.cardFrame(index + 1)
+            let target = layout.cardFrame(index + 1)
             let path: Path
             if layout.row(of: index) == layout.row(of: index + 1) {
                 path = Sketch.arrow(
                     from: CGPoint(x: from.maxX + 7, y: from.minY + 46),
-                    to: CGPoint(x: to.minX - 9, y: to.minY + 46),
+                    to: CGPoint(x: target.minX - 9, y: target.minY + 46),
                     seed: 60 + index
                 )
             } else {
                 path = Sketch.curvedArrow(
                     from: CGPoint(x: from.midX, y: from.maxY + 7),
-                    to: CGPoint(x: to.midX, y: to.minY - 9),
+                    to: CGPoint(x: target.midX, y: target.minY - 9),
                     bend: 36,
                     seed: 60 + index
                 )

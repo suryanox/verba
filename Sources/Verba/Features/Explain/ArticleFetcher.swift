@@ -37,6 +37,8 @@ struct URLSessionArticleFetcher: ArticleFetching {
         }
 
         let body = data.prefix(Self.maxBytes)
-        return String(data: body, encoding: .utf8) ?? String(decoding: body, as: UTF8.self)
+        return String(bytes: body, encoding: .utf8)
+            ?? String(bytes: body, encoding: .isoLatin1)
+            ?? ""
     }
 }

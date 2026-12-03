@@ -22,7 +22,7 @@ enum Sketch {
     static func line(from start: CGPoint, to end: CGPoint, wobble: CGFloat = 2.5, seed: Int) -> Path {
         var noise = Noise(seed: seed)
         let from = CGPoint(x: start.x + noise.next(1.2), y: start.y + noise.next(1.2))
-        let to = CGPoint(x: end.x + noise.next(1.2), y: end.y + noise.next(1.2))
+        let target = CGPoint(x: end.x + noise.next(1.2), y: end.y + noise.next(1.2))
         let control = CGPoint(
             x: (start.x + end.x) / 2 + noise.next(wobble),
             y: (start.y + end.y) / 2 + noise.next(wobble)
@@ -30,7 +30,7 @@ enum Sketch {
 
         var path = Path()
         path.move(to: from)
-        path.addQuadCurve(to: to, control: control)
+        path.addQuadCurve(to: target, control: control)
         return path
     }
 
