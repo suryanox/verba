@@ -7,9 +7,9 @@ Native macOS voice-to-text and writing assistant.
 - A Mac with Apple silicon (M1 or later)
 - macOS 15 or later to build and run
 - Xcode 16 or later (Swift 6)
-- macOS 26 with Apple Intelligence turned on, for the AI features: fix, polish, shorten, tone, Ask AI, and Explain. Dictation and editing work without it.
+- macOS 26 with Apple Intelligence turned on, for the AI features: fix, polish, shorten, tone, Ask AI, Explain, and Discuss. Dictation and editing work without it.
 - Microphone and Speech Recognition permission, which the app asks for on first launch
-- An internet connection for Explain, which downloads the page you give it. The AI itself runs on your Mac.
+- An internet connection for Explain (it downloads the page you give it) and for Discuss's web research. The AI itself runs on your Mac. Discuss sends only short topic keywords to Wikipedia and DuckDuckGo, never your draft, and you can turn that off with the **Web** button.
 - Optional: [SwiftLint](https://github.com/realm/SwiftLint) (`brew install swiftlint`) for `make check`
 
 ## How to run
@@ -45,9 +45,10 @@ make icon    # regenerate the app icon
 - **Undo, redo, and history:** `⌘Z` works across typing, dictation, and AI edits, and the History popover keeps restorable snapshots between launches.
 - **Personal look:** four themes (Midnight, Graphite, Paper, Sepia), four typefaces, adjustable size, line spacing, and column width.
 - **Focus mode:** the toolbar fades while you type and returns when you move the mouse.
-- **Three modes:** a switcher at the bottom picks **Write**, **Ask AI**, or **Explain**, and the controls below it change to match.
+- **Four modes:** a switcher at the bottom picks **Write**, **Ask AI**, **Explain**, or **Discuss**, and the controls below it change to match.
 - **Ask AI:** dictate a prompt and the on-device AI's answer is added to your document.
 - **Explain:** paste an article link and get a plain-language lesson in a fixed shape (what it's about, how they did it, what they found), plus a whiteboard you can take in at a glance: what it is, the steps with pictures and captions, and the result. Copy it as an image.
+- **Discuss:** talk to Verba by voice and read its replies as text. It decides whether to look something up, checks Wikipedia and DuckDuckGo when it helps, then answers concisely, following the 7 C's of communication. Every follow-up carries the conversation history. Replies say when no web sources were found, a question that fails stays in the thread with a retry, and the **Web** button keeps everything offline.
 - **Drafts autosave** and can be exported as plain text with `⌘S`.
 
 ## Architectural direction

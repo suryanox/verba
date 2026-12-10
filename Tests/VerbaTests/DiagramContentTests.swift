@@ -120,3 +120,39 @@ func boardIsShorterWithoutResult() {
 
     #expect(without.boardSize.height < with.boardSize.height)
 }
+
+@Test("Diagram syntax parses role tags, edge labels, developer icons, and Mermaid export")
+func richDeveloperDiagramParsingAndMermaid() throws {
+    let reply = """
+    Title: API Cache Flow
+    About: Requests hit Redis before querying Postgres.
+    How:
+    - Client sends an HTTP request to the API gateway.
+    - Gateway checks whether the key is cached.
+    - On miss, query Postgres and return JSON.
+    Results:
+    - Cuts database load by 80%.
+    Headline: Cuts database load by 80%
+    Diagram: [Trigger] Client -[HTTPS]-> [Decision] Cache hit? -[miss]-> [Store] Postgres DB
+    """
+
+    let lesson = try #require(ArticleLesson.parse(reply))
+    #expect(lesson.diagram == ["Client", "Cache hit?", "Postgres DB"])
+    #expect(lesson.diagramEdges == ["HTTPS", "miss"])
+    #expect(lesson.diagramKinds == [.trigger, .decision, .storage])
+
+    let content = try #require(DiagramContent(lesson: lesson, fallbackTitle: ""))
+    #expect(content.steps.map(\.kind) == [.trigger, .decision, .storage])
+    #expect(content.steps.map(\.edgeLabel) == ["HTTPS", "miss", ""])
+    #expect(DiagramIcon.symbol(for: "Query Postgres database") == "cylinder.split.1x2")
+    #expect(DiagramIcon.symbol(for: "Publish Kafka event") == "tray.full")
+
+    let mermaid = content.mermaid
+    #expect(mermaid.contains("flowchart LR"))
+    #expect(mermaid.contains("S1([\"Client\"])"))
+    #expect(mermaid.contains("S2{\"Cache hit?\"}"))
+    #expect(mermaid.contains("S3[(\"Postgres DB\")]"))
+    #expect(mermaid.contains("S1 -->|\"HTTPS\"| S2"))
+    #expect(mermaid.contains("S2 -->|\"miss\"| S3"))
+    #expect(mermaid.contains("Result([\"Cuts database load by 80%\"])"))
+}

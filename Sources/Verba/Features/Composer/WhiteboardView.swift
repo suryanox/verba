@@ -90,10 +90,11 @@ struct WhiteboardView: View {
     private func icons(_ size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(content.steps.indices, id: \.self) { index in
+                let step = content.steps[index]
                 let frame = layout.cardFrame(index)
-                Image(systemName: content.steps[index].icon)
+                Image(systemName: step.icon)
                     .font(.system(size: 30, weight: .regular))
-                    .foregroundStyle(Marker.blue)
+                    .foregroundStyle(Marker.color(for: step.kind))
                     .rotationEffect(.degrees(index.isMultiple(of: 2) ? -5 : 5))
                     .position(x: frame.midX, y: frame.minY + 46)
             }
@@ -118,6 +119,10 @@ struct WhiteboardView: View {
 
             ForEach(content.steps.indices, id: \.self) { index in
                 stepText(index)
+            }
+
+            ForEach(0 ..< max(content.steps.count - 1, 0), id: \.self) { index in
+                edgeLabel(index)
             }
 
             if content.hasResult {
@@ -175,6 +180,22 @@ struct WhiteboardView: View {
             .font(marker(13))
             .foregroundStyle(Marker.red)
             .position(x: frame.minX + 2, y: frame.minY + 2)
+    }
+
+    @ViewBuilder
+    private func edgeLabel(_ index: Int) -> some View {
+        let label = content.steps[index].edgeLabel
+        if !label.isEmpty {
+            Text(label)
+                .font(marker(10.5, thin: true))
+                .foregroundStyle(Marker.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Color(white: 0.985), in: Capsule())
+                .overlay(Capsule().stroke(Marker.ink.opacity(0.35), lineWidth: 1))
+                .position(layout.edgeMidpoint(from: index))
+        }
     }
 
     @ViewBuilder

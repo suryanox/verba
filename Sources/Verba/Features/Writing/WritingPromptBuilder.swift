@@ -14,6 +14,8 @@ struct WritingPromptBuilder {
             return researchPlanPrompt(for: text)
         case .discuss:
             return discussPrompt(for: text)
+        case .makeDiagram:
+            return diagramPrompt(for: text)
         case .improveGrammar:
             instruction = "Correct grammar, spelling, punctuation, and awkward phrasing."
         case .professionalize:
@@ -79,7 +81,8 @@ struct WritingPromptBuilder {
         Results:
         - two to four short lines saying what they found or what came out of it
         Headline: the single most important result in under eight words, with numbers if the article has them
-        Diagram: three to five very short step names (two to four words each) separated by ">"
+        Diagram: three to five very short step names (two to four words each) separated by ">" \
+        (optionally prefix steps with [Trigger], [API], [Decision], [Store], or [Output], and label edges with -[why]->)
 
         Rules:
         - Teach the idea itself. Never write "this article", "the author", "the text", or "the piece".
@@ -108,6 +111,9 @@ struct WritingPromptBuilder {
         - NONE — only when the request is purely conversational, asks to rephrase your previous reply, \
         or depends solely on the existing conversation or draft.
 
+        Privacy: the keywords are sent to a public search engine. Use only general topic words. Never include \
+        names of private people, personal details, or anything from the user's own writing.
+
         \(context)
         """
     }
@@ -128,10 +134,39 @@ struct WritingPromptBuilder {
 
         Rules:
         - The user's message was spoken by voice; ignore filler words and minor speech-to-text glitches.
+        - Research Notes come from a quick web lookup and may be incomplete or off-topic. Use only what is \
+        relevant, and ignore the rest.
+        - If the notes do not cover the question, say so in one short clause, then answer from what you know \
+        and mark it as unverified.
         - Never invent facts, numbers, quotes, or sources.
         - Return only your reply text, without quotation marks or meta-commentary.
 
         \(context)
+        """
+    }
+
+    private func diagramPrompt(for text: String) -> String {
+        """
+        Turn the notes below into a clean, accurate visual flow diagram.
+
+        Answer in exactly this format, in plain text with no markdown symbols:
+
+        Title: three to six words naming the system or process
+        About: one short sentence summarizing what this flow does.
+        How:
+        - three to six short steps, in exact execution or logical order
+        Results:
+        - one to three key outcomes or invariants (or "Not stated.")
+        Headline: the single main outcome in under eight words (or "Not stated.")
+        Diagram: three to six short step names (two to four words each) separated by " > " or " -[short label]-> ". \
+        Prefix steps with [Trigger], [API], [Process], [Decision], [Store], or [Output] when applicable.
+
+        Rules:
+        - Use only facts present in the text below. Never invent components or metrics.
+        - Keep step labels crisp and specific.
+
+        Text:
+        \(text)
         """
     }
 }

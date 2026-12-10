@@ -46,8 +46,10 @@ final class ComposerViewModel: ObservableObject {
     @Published var discussion: [DiscussionTurn] = []
     /// Live speech text being captured in Discuss mode before sending.
     @Published var discussDraftText = ""
-    /// The spoken message currently being researched and answered in Discuss mode.
-    @Published var discussPendingMessage = ""
+    /// When on, Discuss mode may look things up on Wikipedia and DuckDuckGo. Turn it off to stay fully offline.
+    @Published var webResearchEnabled = true {
+        didSet { store.saveWebResearch(webResearchEnabled) }
+    }
     /// Live status shown while Discuss mode researches and synthesizes a reply.
     @Published var discussStatus = ""
     /// When true and the draft is non-empty, Discuss mode shares the draft as context.
@@ -79,6 +81,7 @@ final class ComposerViewModel: ObservableObject {
         title = store.loadTitle()
         history = store.loadHistory()
         discussion = store.loadDiscussion()
+        webResearchEnabled = store.loadWebResearch()
     }
 
     // MARK: - State
@@ -226,14 +229,14 @@ final class ComposerViewModel: ObservableObject {
     func apply(_ action: WritingAction) {
         guard hasContent, !isBusy, !isRecording else { return }
         let original = text
-        saveVersion("Before \(Self.name(of: action))")
+        saveVersion("Before \(action.label)")
         phase = .enhancing(action)
         Task { [weak self] in
             guard let self else { return }
             do {
                 text = try await writingAssistant.transform(original, using: action)
                 phase = .ready
-                saveVersion(Self.name(of: action).capitalized)
+                saveVersion(action.label.capitalized)
             } catch {
                 fail(error)
             }
@@ -304,20 +307,6 @@ final class ComposerViewModel: ObservableObject {
     func fail(_ error: Error, opensSettings: Bool = false) {
         errorOpensSettings = opensSettings
         phase = .error(error.localizedDescription)
-    }
-
-    private static func name(of action: WritingAction) -> String {
-        switch action {
-        case .improveGrammar: "grammar fix"
-        case .professionalize: "polish"
-        case .makeConcise: "shorten"
-        case let .changeTone(tone): "\(tone.lowercased()) tone"
-        case .answerPrompt: "prompt"
-        case .condenseNotes: "notes"
-        case .explainArticle: "link explanation"
-        case .planResearch: "research"
-        case .discuss: "discussion"
-        }
     }
 
     // MARK: - Document

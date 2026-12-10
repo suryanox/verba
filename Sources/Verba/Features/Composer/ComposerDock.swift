@@ -90,6 +90,20 @@ struct ComposerDock: View {
             showLabels: showLabels
         )
         toneMenu(showLabels: showLabels)
+        Button {
+            let fallback = model.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            model.visualize(model.text, fallbackTitle: fallback.isEmpty ? "Diagram" : fallback)
+        } label: {
+            DockLabel(
+                title: "Diagram",
+                icon: "pencil.and.scribble",
+                showTitle: showLabels,
+                isBusy: model.phase == .enhancing(.makeDiagram)
+            )
+        }
+        .buttonStyle(DockButtonStyle(theme: theme))
+        .disabled(isWritingToolDisabled)
+        .help("Draw a whiteboard & Mermaid diagram from your draft")
     }
 
     private func polishButton(

@@ -210,6 +210,18 @@ private struct DDGResponse: Decodable {
         case answer = "Answer"
         case relatedTopics = "RelatedTopics"
     }
+
+    /// DuckDuckGo changes the type of some fields from query to query ("Answer" is sometimes an object),
+    /// so each field falls back to empty instead of failing the whole response.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        heading = (try? container.decode(String.self, forKey: .heading)) ?? ""
+        abstractText = (try? container.decode(String.self, forKey: .abstractText)) ?? ""
+        abstractSource = (try? container.decode(String.self, forKey: .abstractSource)) ?? ""
+        abstractURL = (try? container.decode(String.self, forKey: .abstractURL)) ?? ""
+        answer = (try? container.decode(String.self, forKey: .answer)) ?? ""
+        relatedTopics = (try? container.decode([DDGTopic].self, forKey: .relatedTopics)) ?? []
+    }
 }
 
 /// Plans what to look up from the conversation context and gathers concise research before answering.
@@ -219,31 +231,44 @@ struct DiscussResearcher {
     let articleFetcher: any ArticleFetching
     let researchFetcher: any ResearchFetching
 
+    /// A lookup that takes longer than this is abandoned, so a slow connection never leaves "Researching…" hanging.
+    nonisolated private static let searchTimeout: Double = 8
+
     func research(
         for message: String,
         history: [DiscussionTurn],
-        draftText: String?,
         progress: (String) -> Void
     ) async throws -> ResearchBrief {
         var snippets = await fetchMentionedURLs(in: message, progress: progress)
 
-        let planInput = DiscussContextFormatter.planningInput(
-            message: message,
-            history: history,
-            draftText: draftText
-        )
+        let planInput = DiscussContextFormatter.planningInput(message: message, history: history)
         let rawPlan = try await assistant.transform(planInput, using: .planResearch)
         let query = Self.parseSearchQuery(from: rawPlan, fallbackMessage: message)
 
         if let query {
             progress("Researching “\(query)”…")
-            if let fetched = try? await researchFetcher.search(query: query) {
-                snippets.append(contentsOf: fetched)
-            }
+            snippets.append(contentsOf: await search(query))
         }
 
         let unique = deduplicated(snippets).prefix(3)
         return ResearchBrief(query: query, snippets: Array(unique))
+    }
+
+    /// Races the lookup against a timer. Failures and timeouts both come back as "nothing found".
+    private func search(_ query: String) async -> [ResearchSnippet] {
+        let fetcher = researchFetcher
+        return await withTaskGroup(of: [ResearchSnippet]?.self) { group in
+            group.addTask {
+                try? await fetcher.search(query: query)
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(Self.searchTimeout))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? []
+        }
     }
 
     nonisolated static func parseSearchQuery(from planOutput: String, fallbackMessage: String) -> String? {
@@ -261,10 +286,27 @@ struct DiscussResearcher {
                 .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
             return query.isEmpty ? nil : String(query.prefix(80))
         }
-        // Test stubs may echo/uppercase the full context instead of emitting SEARCH:/NONE.
-        let cleanedFallback = fallbackMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanedFallback.isEmpty, cleanedFallback.count >= 4 else { return nil }
-        return String(cleanedFallback.prefix(80))
+        // The planner didn't follow the format. Fall back to the topic words in what was said, never the whole
+        // sentence, so as little of the conversation as possible is sent to a search engine.
+        return keywords(from: fallbackMessage)
+    }
+
+    private nonisolated static let fillerWords: Set<String> = [
+        "the", "and", "but", "for", "you", "your", "are", "was", "were", "can", "could", "would", "should",
+        "will", "does", "did", "what", "when", "where", "who", "why", "how", "which", "tell", "about", "please",
+        "explain", "give", "show", "this", "that", "these", "those", "with", "from", "then", "than", "there",
+        "here", "some", "any", "more", "also", "just", "like", "know", "want", "need", "let", "lets", "talk",
+        "say", "said", "have", "has", "had", "been", "being", "its", "into", "over", "really", "actually"
+    ]
+
+    /// Up to six distinct topic words from a spoken message, in order, or nil when nothing useful is left.
+    nonisolated static func keywords(from message: String) -> String? {
+        var seen = Set<String>()
+        let words = message.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count > 2 && !fillerWords.contains($0) && seen.insert($0).inserted }
+        guard !words.isEmpty else { return nil }
+        return words.prefix(6).joined(separator: " ")
     }
 
     private func fetchMentionedURLs(in text: String, progress: (String) -> Void) async -> [ResearchSnippet] {

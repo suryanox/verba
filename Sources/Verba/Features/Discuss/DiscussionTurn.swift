@@ -19,18 +19,22 @@ struct DiscussionTurn: Codable, Equatable, Identifiable, Sendable {
     let text: String
     let date: Date
     let sources: [ResearchSource]
+    /// A short honesty note shown under a reply, like "No web sources found." Nil when there is nothing to flag.
+    let note: String?
 
     init(
         id: UUID = UUID(),
         role: Role,
         text: String,
         date: Date = .now,
-        sources: [ResearchSource] = []
+        sources: [ResearchSource] = [],
+        note: String? = nil
     ) {
         self.id = id
         self.role = role
         self.text = text
         self.date = date
         self.sources = sources
+        self.note = note
     }
 }

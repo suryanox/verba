@@ -5,7 +5,20 @@ enum Marker {
     static let blue = Color(red: 0.12, green: 0.38, blue: 0.80)
     static let red = Color(red: 0.84, green: 0.25, blue: 0.22)
     static let green = Color(red: 0.14, green: 0.60, blue: 0.36)
+    static let purple = Color(red: 0.44, green: 0.28, blue: 0.78)
+    static let amber = Color(red: 0.78, green: 0.44, blue: 0.08)
+    static let teal = Color(red: 0.08, green: 0.54, blue: 0.58)
     static let ink = Color(red: 0.13, green: 0.15, blue: 0.18)
+
+    static func color(for kind: DiagramStepKind) -> Color {
+        switch kind {
+        case .trigger, .network: teal
+        case .process: blue
+        case .decision: amber
+        case .storage: purple
+        case .output: green
+        }
+    }
 }
 
 /// Where everything sits on the board, in board points (before it is scaled to fit the window).
@@ -93,5 +106,15 @@ struct WhiteboardLayout {
             width: cardWidth,
             height: Self.cardHeight
         )
+    }
+
+    /// Center point along the connector from step `index` to `index + 1`, used for edge labels.
+    func edgeMidpoint(from index: Int) -> CGPoint {
+        let from = cardFrame(index)
+        let target = cardFrame(index + 1)
+        if row(of: index) == row(of: index + 1) {
+            return CGPoint(x: (from.maxX + target.minX) / 2, y: from.minY + 46)
+        }
+        return CGPoint(x: (from.midX + target.midX) / 2, y: (from.maxY + target.minY) / 2)
     }
 }

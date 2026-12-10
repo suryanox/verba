@@ -9,6 +9,7 @@ struct ComposerStore {
     private static let titleKey = "verba.draft.title"
     private static let historyKey = "verba.history"
     private static let discussionKey = "verba.discussion"
+    private static let webResearchKey = "verba.discuss.webResearch"
 
     private let defaults: UserDefaults
 
@@ -34,6 +35,11 @@ struct ComposerStore {
         return (try? JSONDecoder().decode([DiscussionTurn].self, from: data)) ?? []
     }
 
+    /// Web research is on unless the person has turned it off.
+    func loadWebResearch() -> Bool {
+        defaults.object(forKey: Self.webResearchKey) as? Bool ?? true
+    }
+
     func saveDraft(text: String, title: String) {
         defaults.set(text, forKey: Self.textKey)
         defaults.set(title, forKey: Self.titleKey)
@@ -42,6 +48,10 @@ struct ComposerStore {
     func saveHistory(_ history: [DocumentVersion]) {
         guard let data = try? JSONEncoder().encode(history) else { return }
         defaults.set(data, forKey: Self.historyKey)
+    }
+
+    func saveWebResearch(_ isOn: Bool) {
+        defaults.set(isOn, forKey: Self.webResearchKey)
     }
 
     func saveDiscussion(_ turns: [DiscussionTurn]) {

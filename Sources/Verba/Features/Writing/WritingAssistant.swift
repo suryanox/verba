@@ -15,6 +15,26 @@ enum WritingAction: Equatable, Sendable {
     case planResearch
     /// Replies in Discuss mode using conversation history, research notes, and the 7 C's of English.
     case discuss
+    /// Turns notes or an explanation into a structured diagram specification.
+    case makeDiagram
+}
+
+extension WritingAction {
+    /// A short lowercase name used in history labels, like "grammar fix".
+    var label: String {
+        switch self {
+        case .improveGrammar: "grammar fix"
+        case .professionalize: "polish"
+        case .makeConcise: "shorten"
+        case let .changeTone(tone): "\(tone.lowercased()) tone"
+        case .answerPrompt: "prompt"
+        case .condenseNotes: "notes"
+        case .explainArticle: "link explanation"
+        case .planResearch: "research"
+        case .discuss: "discussion"
+        case .makeDiagram: "diagram"
+        }
+    }
 }
 
 @MainActor

@@ -56,6 +56,7 @@ struct ComposerView: View {
                 errorBanner
                 promptCard
                 linkCard
+                diagramCard
                 bottomControls
             }
             .padding(.horizontal, 24)
@@ -91,28 +92,38 @@ struct ComposerView: View {
 
     // MARK: - Editor
 
-    @ViewBuilder
+    /// The writing editor stays alive while you discuss, just hidden, so its undo history and selection survive
+    /// a trip to Discuss and back.
     private var editor: some View {
-        if model.mode == .discuss {
-            DiscussView(
-                model: model,
-                preferences: preferences,
-                bottomChromeHeight: bottomChromeHeight
-            )
-        } else {
-            ZStack(alignment: .top) {
-                NativeTextEditor(
-                    text: $model.text,
-                    style: editorStyle,
-                    isDictating: model.isRecording,
-                    onUserEdit: { model.exitMode() },
-                    topChromeHeight: isChromeHidden ? 0 : 52,
-                    bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
-                )
+        ZStack(alignment: .top) {
+            writingEditor
+                .opacity(isDiscussing ? 0 : 1)
+                .allowsHitTesting(!isDiscussing)
 
-                if model.text.isEmpty {
-                    placeholder
-                }
+            if isDiscussing {
+                DiscussView(model: model, preferences: preferences, bottomChromeHeight: bottomChromeHeight)
+            }
+        }
+    }
+
+    private var isDiscussing: Bool {
+        model.mode == .discuss
+    }
+
+    /// While hidden, the editor is told its whole area is covered, so its text cursor never shows over Discuss.
+    private var writingEditor: some View {
+        ZStack(alignment: .top) {
+            NativeTextEditor(
+                text: $model.text,
+                style: editorStyle,
+                isDictating: model.isRecording && !isDiscussing,
+                onUserEdit: { model.exitMode() },
+                topChromeHeight: isDiscussing ? 100_000 : (isChromeHidden ? 0 : 52),
+                bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
+            )
+
+            if model.text.isEmpty {
+                placeholder
             }
         }
     }
@@ -217,6 +228,19 @@ struct ComposerView: View {
                 icon: "graduationcap",
                 label: "LEARNING",
                 message: model.linkStatus.isEmpty ? "Reading the page…" : model.linkStatus
+            )
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    @ViewBuilder
+    private var diagramCard: some View {
+        if model.phase == .enhancing(.makeDiagram) {
+            ActivityCard(
+                theme: theme,
+                icon: "pencil.and.scribble",
+                label: "DIAGRAM",
+                message: "Drawing whiteboard & Mermaid flow…"
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

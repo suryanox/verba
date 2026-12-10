@@ -7,7 +7,8 @@ struct DiagramSheet: View {
     let theme: ComposerTheme
     let onClose: () -> Void
 
-    @State private var copied = false
+    @State private var copiedImage = false
+    @State private var copiedMermaid = false
 
     var body: some View {
         let layout = WhiteboardLayout(content: content)
@@ -20,10 +21,20 @@ struct DiagramSheet: View {
 
                 Spacer()
 
+                Button(action: copyMermaid) {
+                    DockLabel(
+                        title: copiedMermaid ? "Copied Mermaid" : "Copy Mermaid",
+                        icon: copiedMermaid ? "checkmark" : "chevron.left.forwardslash.chevron.right",
+                        showTitle: true
+                    )
+                }
+                .buttonStyle(DockButtonStyle(theme: theme))
+                .help("Copy as a Mermaid flowchart for docs, GitHub PRs, or Notion")
+
                 Button(action: copyImage) {
                     DockLabel(
-                        title: copied ? "Copied" : "Copy image",
-                        icon: copied ? "checkmark" : "doc.on.doc",
+                        title: copiedImage ? "Copied" : "Copy image",
+                        icon: copiedImage ? "checkmark" : "doc.on.doc",
                         showTitle: true
                     )
                 }
@@ -60,11 +71,22 @@ struct DiagramSheet: View {
 
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([image])
-        copied = true
+        copiedImage = true
 
         Task {
             try? await Task.sleep(for: .seconds(1.5))
-            copied = false
+            copiedImage = false
+        }
+    }
+
+    private func copyMermaid() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(content.mermaid, forType: .string)
+        copiedMermaid = true
+
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copiedMermaid = false
         }
     }
 }

@@ -17,6 +17,7 @@ struct DiscussBar: View {
                 .keyboardShortcut(.cancelAction)
                 .help("Cancel  Esc")
             } else {
+                webToggle
                 if model.hasContent {
                     draftToggle
                 }
@@ -30,6 +31,27 @@ struct DiscussBar: View {
                 }
             }
         }
+    }
+
+    /// Lets people stay fully offline. When on, the topic keywords Verba picks are sent to Wikipedia and DuckDuckGo.
+    private var webToggle: some View {
+        Button {
+            model.webResearchEnabled.toggle()
+        } label: {
+            DockLabel(
+                title: "Web",
+                icon: model.webResearchEnabled ? "globe" : "wifi.slash",
+                showTitle: true
+            )
+            .foregroundStyle(model.webResearchEnabled ? theme.accent : theme.text.opacity(0.88))
+        }
+        .buttonStyle(DockButtonStyle(theme: theme))
+        .disabled(model.isBusy)
+        .help(
+            model.webResearchEnabled
+                ? "Web research is on: topic keywords go to Wikipedia and DuckDuckGo. Click to stay offline."
+                : "Web research is off. Verba answers from your conversation only. Click to turn it on."
+        )
     }
 
     private var draftToggle: some View {

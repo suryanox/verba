@@ -73,18 +73,17 @@ enum Sketch {
         return path
     }
 
-    /// A bent arrow, used to carry the flow from the end of one row to the start of the next.
+    /// A smooth S-curve routed through the horizontal gutter when wrapping from the end of one row to the next.
     static func curvedArrow(from start: CGPoint, to end: CGPoint, bend: CGFloat, seed: Int) -> Path {
         var noise = Noise(seed: seed)
-        let control = CGPoint(
-            x: (start.x + end.x) / 2 + bend + noise.next(3),
-            y: (start.y + end.y) / 2 + noise.next(3)
-        )
+        let midY = (start.y + end.y) / 2 + noise.next(2)
+        let control1 = CGPoint(x: start.x + noise.next(4), y: midY + bend * 0.5)
+        let control2 = CGPoint(x: end.x + noise.next(4), y: midY - bend * 0.5)
 
         var path = Path()
         path.move(to: start)
-        path.addQuadCurve(to: end, control: control)
-        path.addPath(arrowHead(at: end, angle: atan2(end.y - control.y, end.x - control.x), seed: seed))
+        path.addCurve(to: end, control1: control1, control2: control2)
+        path.addPath(arrowHead(at: end, angle: .pi / 2, seed: seed))
         return path
     }
 

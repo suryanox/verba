@@ -6,6 +6,8 @@ import Foundation
 struct DiscussReply: Equatable, Sendable {
     let text: String
     let sources: [ResearchSource]
+    /// Set when the answer wasn't backed by web sources, so the reader knows how much to trust it.
+    let note: String?
 }
 
 /// Formats conversation history, research findings, optional draft text, and the new voice message
@@ -29,18 +31,13 @@ enum DiscussContextFormatter {
         )
     }
 
-    static func planningInput(
-        message: String,
-        history: [DiscussionTurn],
-        draftText: String?
-    ) -> String {
+    /// Only the conversation and the latest message go to the search planner. The person's own draft never does,
+    /// because the planner's output becomes a search query that leaves this Mac.
+    static func planningInput(message: String, history: [DiscussionTurn]) -> String {
         var sections: [String] = []
         let recent = formatHistory(history, maxCharacters: 1_200)
         if !recent.isEmpty {
             sections.append("Recent conversation:\n\(recent)")
-        }
-        if let draft = cleanedDraft(draftText, maxCharacters: 500) {
-            sections.append("Draft snippet:\n\(draft)")
         }
         sections.append("Latest message:\n\(message)")
         return sections.joined(separator: "\n\n")
@@ -147,20 +144,14 @@ struct DiscussService {
         to message: String,
         history: [DiscussionTurn],
         draftText: String?,
+        webResearch: Bool = true,
         progress: (String) -> Void = { _ in }
     ) async throws -> DiscussReply {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        progress("Reviewing context…")
-
-        let researcher = DiscussResearcher(
-            assistant: assistant,
-            articleFetcher: articleFetcher,
-            researchFetcher: researchFetcher
-        )
-        let brief = try await researcher.research(
+        let brief = try await gatherResearch(
             for: trimmed,
             history: history,
-            draftText: draftText,
+            webResearch: webResearch,
             progress: progress
         )
 
@@ -171,7 +162,35 @@ struct DiscussService {
             brief: brief,
             draftText: draftText
         )
-        return DiscussReply(text: replyText, sources: brief.sources)
+        return DiscussReply(
+            text: replyText,
+            sources: brief.sources,
+            note: Self.note(for: brief, webResearch: webResearch)
+        )
+    }
+
+    /// With web research off, nothing leaves this Mac, so the planner and the lookups are skipped entirely.
+    private func gatherResearch(
+        for message: String,
+        history: [DiscussionTurn],
+        webResearch: Bool,
+        progress: (String) -> Void
+    ) async throws -> ResearchBrief {
+        guard webResearch else { return ResearchBrief(query: nil, snippets: []) }
+
+        progress("Reviewing context…")
+        let researcher = DiscussResearcher(
+            assistant: assistant,
+            articleFetcher: articleFetcher,
+            researchFetcher: researchFetcher
+        )
+        return try await researcher.research(for: message, history: history, progress: progress)
+    }
+
+    private static func note(for brief: ResearchBrief, webResearch: Bool) -> String? {
+        guard webResearch else { return "Web research is off, so this comes from general knowledge." }
+        guard let query = brief.query, brief.isEmpty else { return nil }
+        return "No web sources found for “\(query)”, so this comes from general knowledge."
     }
 
     private func generateReply(

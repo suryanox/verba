@@ -13,9 +13,7 @@ struct DiscussView: View {
     }
 
     private var isEmptyThread: Bool {
-        model.discussion.isEmpty
-            && !model.isRecording
-            && model.discussPendingMessage.isEmpty
+        model.discussion.isEmpty && !model.isRecording
     }
 
     var body: some View {
@@ -29,11 +27,12 @@ struct DiscussView: View {
                             turnView(turn)
                         }
 
-                        if !model.discussPendingMessage.isEmpty {
-                            userBubble(model.discussPendingMessage)
+                        if model.phase == .enhancing(.discuss) {
                             researchCard
                         } else if model.isRecording {
                             listeningCard
+                        } else if model.canRetryDiscussion {
+                            retryRow
                         }
                     }
 
@@ -53,7 +52,7 @@ struct DiscussView: View {
             .onChange(of: model.discussDraftText) { _, _ in
                 scrollToBottom(proxy)
             }
-            .onChange(of: model.discussPendingMessage) { _, _ in
+            .onChange(of: model.phase) { _, _ in
                 scrollToBottom(proxy)
             }
             .onChange(of: model.isRecording) { _, _ in
@@ -144,39 +143,7 @@ struct DiscussView: View {
 
     private func assistantCard(_ turn: DiscussionTurn) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Label("VERBA", systemImage: "bubble.left.and.bubble.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1)
-                    .foregroundStyle(theme.accent)
-
-                Spacer()
-
-                Button {
-                    model.copyDiscussionTurn(turn)
-                    copiedTurnID = turn.id
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        if copiedTurnID == turn.id { copiedTurnID = nil }
-                    }
-                } label: {
-                    Image(systemName: copiedTurnID == turn.id ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 24, height: 24)
-                }
-                .buttonStyle(DockButtonStyle(theme: theme))
-                .help("Copy reply")
-
-                Button {
-                    model.appendDiscussionTurnToDraft(turn)
-                } label: {
-                    Image(systemName: "plus.square.on.square")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 24, height: 24)
-                }
-                .buttonStyle(DockButtonStyle(theme: theme))
-                .help("Add reply to Write draft")
-            }
+            assistantHeader(turn)
 
             Text(turn.text)
                 .font(.system(size: preferences.fontSize, design: preferences.font.swiftUIDesign))
@@ -184,6 +151,13 @@ struct DiscussView: View {
                 .lineSpacing(max(4, (preferences.lineHeight - 1) * preferences.fontSize))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let note = turn.note {
+                Label(note, systemImage: "info.circle")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if !turn.sources.isEmpty {
                 sourcesRow(turn.sources)
@@ -195,26 +169,84 @@ struct DiscussView: View {
         .overlay(cardShape.stroke(theme.border))
     }
 
+    private func assistantHeader(_ turn: DiscussionTurn) -> some View {
+        HStack(spacing: 8) {
+            Label("VERBA", systemImage: "bubble.left.and.bubble.right")
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(theme.accent)
+
+            Spacer()
+
+            Button {
+                model.copyDiscussionTurn(turn)
+                copiedTurnID = turn.id
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if copiedTurnID == turn.id { copiedTurnID = nil }
+                }
+            } label: {
+                Image(systemName: copiedTurnID == turn.id ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(DockButtonStyle(theme: theme))
+            .help("Copy reply")
+
+            Button {
+                model.appendDiscussionTurnToDraft(turn)
+            } label: {
+                Image(systemName: "plus.square.on.square")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(DockButtonStyle(theme: theme))
+            .help("Add reply to Write draft")
+
+            Button {
+                model.visualize(turn.text, fallbackTitle: "Discussion Diagram")
+            } label: {
+                Image(systemName: "pencil.and.scribble")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(DockButtonStyle(theme: theme))
+            .disabled(model.isBusy || model.isRecording)
+            .help("Draw a whiteboard & Mermaid diagram from this reply")
+        }
+    }
+
     private func sourcesRow(_ sources: [ResearchSource]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(sources) { source in
-                    Link(destination: source.url) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "link")
-                                .font(.system(size: 9.5, weight: .semibold))
-                            Text(source.title)
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(theme.muted)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(theme.text.opacity(0.05), in: Capsule())
-                        .overlay(Capsule().stroke(theme.border))
+        HStack(spacing: 8) {
+            Text("LOOKED AT")
+                .font(.system(size: 9.5, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(theme.muted)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(sources) { source in
+                        sourceLink(source)
                     }
                 }
             }
+        }
+    }
+
+    private func sourceLink(_ source: ResearchSource) -> some View {
+        Link(destination: source.url) {
+            HStack(spacing: 4) {
+                Image(systemName: "link")
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(source.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(theme.muted)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(theme.text.opacity(0.05), in: Capsule())
+            .overlay(Capsule().stroke(theme.border))
         }
     }
 
@@ -241,6 +273,33 @@ struct DiscussView: View {
         .padding(14)
         .background(theme.surface, in: cardShape)
         .overlay(cardShape.stroke(theme.accent.opacity(0.35)))
+    }
+
+    /// Shown when the last message got no answer, so a failed question is never lost.
+    private var retryRow: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.composerWarning)
+
+            Text("Verba couldn't answer that one.")
+                .font(.system(size: 13))
+                .foregroundStyle(theme.muted)
+
+            Spacer(minLength: 8)
+
+            Button { model.retryDiscussion() } label: {
+                Text("Try again")
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 28)
+            }
+            .buttonStyle(DockButtonStyle(theme: theme))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(theme.surface, in: cardShape)
+        .overlay(cardShape.stroke(theme.border))
     }
 
     private var researchCard: some View {

@@ -53,19 +53,24 @@ extension WhiteboardView {
 
     private func drawCards(_ context: inout GraphicsContext) {
         for index in content.steps.indices {
+            let step = content.steps[index]
             let frame = layout.cardFrame(index)
-            context.stroke(Sketch.rectangle(frame, seed: index * 3), with: .color(Marker.blue), style: ink)
+            let accent = Marker.color(for: step.kind)
+
+            context.stroke(Sketch.rectangle(frame, seed: index * 3), with: .color(accent), style: ink)
             context.stroke(
                 Sketch.rectangle(frame.insetBy(dx: 2, dy: 2), seed: index * 3 + 1),
-                with: .color(Marker.blue.opacity(0.45)),
+                with: .color(accent.opacity(0.45)),
                 style: thin
             )
+
+            drawKindAccent(step.kind, frame: frame, color: accent, seed: index, into: &context)
 
             // A loose circle around the icon, like it was highlighted.
             let iconCenter = CGPoint(x: frame.midX, y: frame.minY + 46)
             context.stroke(
                 Sketch.circle(center: iconCenter, radius: 31, seed: 120 + index),
-                with: .color(Marker.blue.opacity(0.55)),
+                with: .color(accent.opacity(0.55)),
                 style: thin
             )
 
@@ -75,6 +80,36 @@ extension WhiteboardView {
             context.fill(Path(ellipseIn: patch), with: .color(Color(white: 0.985)))
             let circle = Sketch.circle(center: badge, radius: 12, seed: 40 + index)
             context.stroke(circle, with: .color(Marker.red), style: ink)
+        }
+    }
+
+    private func drawKindAccent(
+        _ kind: DiagramStepKind,
+        frame: CGRect,
+        color: Color,
+        seed: Int,
+        into context: inout GraphicsContext
+    ) {
+        switch kind {
+        case .storage:
+            let cap = Sketch.line(
+                from: CGPoint(x: frame.minX + 10, y: frame.minY + 11),
+                to: CGPoint(x: frame.maxX - 10, y: frame.minY + 11),
+                wobble: 2,
+                seed: 240 + seed
+            )
+            context.stroke(cap, with: .color(color.opacity(0.6)), style: thin)
+        case .decision:
+            let center = CGPoint(x: frame.maxX - 14, y: frame.minY + 14)
+            var diamond = Path()
+            diamond.move(to: CGPoint(x: center.x, y: center.y - 6))
+            diamond.addLine(to: CGPoint(x: center.x + 6, y: center.y))
+            diamond.addLine(to: CGPoint(x: center.x, y: center.y + 6))
+            diamond.addLine(to: CGPoint(x: center.x - 6, y: center.y))
+            diamond.closeSubpath()
+            context.stroke(diamond, with: .color(color), style: thin)
+        case .trigger, .process, .network, .output:
+            break
         }
     }
 
