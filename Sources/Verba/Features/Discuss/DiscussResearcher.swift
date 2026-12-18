@@ -265,7 +265,7 @@ struct DiscussResearcher {
                 try? await Task.sleep(for: .seconds(Self.searchTimeout))
                 return nil
             }
-            let first = await group.next() ?? nil
+            let first = (await group.next()).flatMap { $0 }
             group.cancelAll()
             return first ?? []
         }

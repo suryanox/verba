@@ -31,12 +31,6 @@ struct ActivityCard: View {
                 .controlSize(.small)
                 .frame(width: 28, height: 28)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .padding(.vertical, 10)
-        .frame(maxWidth: 620, alignment: .leading)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(theme.border))
-        .shadow(color: .black.opacity(theme.isDark ? 0.35 : 0.1), radius: 16, y: 6)
+        .floatingCard(theme: theme)
     }
 }

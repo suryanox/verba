@@ -46,7 +46,7 @@ extension ComposerViewModel {
 
     func dismissError() {
         if case .error = phase {
-            setPhase(.ready)
+            failReset()
         }
     }
 

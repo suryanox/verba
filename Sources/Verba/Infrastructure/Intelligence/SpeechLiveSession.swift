@@ -39,6 +39,10 @@ final class SpeechLiveSession: LiveSpeechSession {
 
         let inputNode = engine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            continuation.finish()
+            throw SpeechTranscriptionError.unavailable
+        }
         inputNode.installTap(
             onBus: 0,
             bufferSize: 1024,
@@ -94,19 +98,32 @@ final class SpeechLiveSession: LiveSpeechSession {
         }
 
         let status = SFSpeechRecognizer.authorizationStatus()
-        if status == .authorized {
-            return
-        }
-        guard status == .notDetermined else {
+        switch status {
+        case .authorized:
+            break
+        case .notDetermined:
+            let result = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+            }
+            guard result == .authorized else {
+                throw SpeechTranscriptionError.notAuthorized
+            }
+        default:
             throw SpeechTranscriptionError.notAuthorized
         }
+        try await requestMicrophoneAccess()
+    }
 
-        let result = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { status in
-                continuation.resume(returning: status)
-            }
-        }
-        guard result == .authorized else {
+    private func requestMicrophoneAccess() async throws {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return
+        case .notDetermined:
+            let granted = await AVCaptureDevice.requestAccess(for: .audio)
+            guard granted else { throw SpeechTranscriptionError.notAuthorized }
+        case .denied, .restricted:
+            throw SpeechTranscriptionError.notAuthorized
+        @unknown default:
             throw SpeechTranscriptionError.notAuthorized
         }
     }

@@ -46,6 +46,20 @@ func lessonToleratesMarkdown() throws {
     #expect(lesson.diagram == ["One", "Two", "Three"])
 }
 
+@Test("Single asterisks inside text are preserved while bold markers and star bullets are stripped")
+func lessonPreservesInlineMathAsterisks() throws {
+    let reply = """
+    **About:** Capacity scales as 2 * 3 units.
+    **How:**
+    * Measure 4 * 5 samples.
+    * Compare results.
+    """
+    let lesson = try #require(ArticleLesson.parse(reply))
+
+    #expect(lesson.about == "Capacity scales as 2 * 3 units.")
+    #expect(lesson.how == ["Measure 4 * 5 samples.", "Compare results."])
+}
+
 @Test("Parts the article doesn't state are left out, then shown as Not stated")
 func notStatedIsHandled() throws {
     let reply = """

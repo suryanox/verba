@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A rounded capsule holding one group of related controls, with a small caption underneath.
+/// A rounded capsule holding one group of related controls.
 struct DockGroup<Content: View>: View {
     let theme: ComposerTheme
     let caption: String?
@@ -33,36 +33,35 @@ struct DockGroup<Content: View>: View {
     }
 }
 
-/// The toolbar shown while writing, split by purpose: input, improving the text, and managing the document.
+/// A thin vertical rule between clusters of controls inside one dock capsule.
+struct DockDivider: View {
+    let theme: ComposerTheme
+
+    var body: some View {
+        Rectangle()
+            .fill(theme.border)
+            .frame(width: 1, height: 22)
+            .padding(.horizontal, 6)
+    }
+}
+
+/// Writing tools shown only once the textbox has text: improve, diagram, undo/redo, copy, and clear.
 struct ComposerDock: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme
-
-    @State private var showHistory = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             row(showLabels: true)
             row(showLabels: false)
         }
-        .popover(isPresented: $showHistory, arrowEdge: .top) {
-            ComposerHistoryView(model: model, theme: theme) { showHistory = false }
-        }
     }
 
     private func row(showLabels: Bool) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            DockGroup(theme: theme, caption: "Input") {
-                DictationButton(model: model, theme: theme, showTitle: showLabels)
-            }
-
-            DockGroup(theme: theme, caption: "Improve") {
-                improvements(showLabels: showLabels)
-            }
-
-            DockGroup(theme: theme, caption: "Manage") {
-                management
-            }
+        DockGroup(theme: theme) {
+            improvements(showLabels: showLabels)
+            DockDivider(theme: theme)
+            management
         }
     }
 
@@ -96,14 +95,14 @@ struct ComposerDock: View {
         } label: {
             DockLabel(
                 title: "Diagram",
-                icon: "pencil.and.scribble",
+                icon: "rectangle.on.rectangle",
                 showTitle: showLabels,
                 isBusy: model.phase == .enhancing(.makeDiagram)
             )
         }
         .buttonStyle(DockButtonStyle(theme: theme))
         .disabled(isWritingToolDisabled)
-        .help("Draw a whiteboard & Mermaid diagram from your draft")
+        .help("Draw a plain whiteboard diagram in place")
     }
 
     private func polishButton(
@@ -121,7 +120,7 @@ struct ComposerDock: View {
         .buttonStyle(DockButtonStyle(theme: theme))
         .keyboardShortcut(key, modifiers: .command)
         .disabled(isWritingToolDisabled)
-        .help("\(title)  ⌘\(key.character)")
+        .help("\(title)  ⌘\(String(key.character))")
     }
 
     private func toneMenu(showLabels: Bool) -> some View {
@@ -151,9 +150,8 @@ struct ComposerDock: View {
 
     @ViewBuilder
     private var management: some View {
-        iconButton("Undo", icon: "arrow.uturn.backward") { NativeTextEditorActions.undo() }
-        iconButton("Redo", icon: "arrow.uturn.forward") { NativeTextEditorActions.redo() }
-        iconButton("History", icon: "clock.arrow.circlepath") { showHistory.toggle() }
+        iconButton("Undo  ⌘Z", icon: "arrow.uturn.backward") { NativeTextEditorActions.undo() }
+        iconButton("Redo  ⇧⌘Z", icon: "arrow.uturn.forward") { NativeTextEditorActions.redo() }
 
         iconButton("Copy all  ⇧⌘C", icon: model.hasCopied ? "checkmark" : "doc.on.doc") { model.copyText() }
             .keyboardShortcut("c", modifiers: [.command, .shift])
@@ -161,7 +159,7 @@ struct ComposerDock: View {
 
         iconButton("Clear  ⇧⌘⌫", icon: "trash") { model.clear() }
             .keyboardShortcut(.delete, modifiers: [.command, .shift])
-            .disabled(model.text.isEmpty)
+            .disabled(model.text.isEmpty || model.isBusy)
     }
 
     private func iconButton(_ help: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -173,81 +171,55 @@ struct ComposerDock: View {
     }
 }
 
+/// Primary voice button for Ask AI, plus an inline cancel button when listening.
 struct DictationButton: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme
-    let showTitle: Bool
+    var showTitle = true
 
     var body: some View {
-        Button(action: model.toggleRecording) {
-            HStack(spacing: 9) {
-                if case let .recording(startedAt) = model.phase {
-                    WaveformView(color: .white)
-                    timer(since: startedAt)
-                    Text(recordingLabel)
-                        .font(.system(size: 12.5, weight: .semibold))
-                } else {
-                    Image(systemName: idleIcon)
-                        .font(.system(size: 14, weight: .semibold))
-                    if showTitle {
-                        Text(idleLabel)
+        HStack(spacing: 4) {
+            Button(action: model.toggleAsk) {
+                HStack(spacing: 8) {
+                    if case let .recording(startedAt) = model.phase {
+                        WaveformView(color: .white)
+                        timer(since: startedAt)
+                        Text("Send")
                             .font(.system(size: 12.5, weight: .semibold))
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 13.5, weight: .semibold))
+                        if showTitle {
+                            Text("Ask")
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
                     }
                 }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(minWidth: 44, minHeight: 40)
-            .background(Capsule().fill(model.isRecording ? Color.composerRecording : theme.accent))
-            .overlay {
-                if model.isRecording {
-                    Capsule().stroke(Color.composerRecording.opacity(0.35), lineWidth: 4)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minWidth: 44, minHeight: 38)
+                .background(Capsule().fill(model.isRecording ? Color.composerRecording : theme.accent))
+                .overlay {
+                    if model.isRecording {
+                        Capsule().stroke(Color.composerRecording.opacity(0.35), lineWidth: 4)
+                    }
                 }
+                .opacity(model.isBusy ? 0.5 : 1)
+                .contentShape(Capsule())
             }
-            .opacity(model.isBusy ? 0.5 : 1)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut(.space, modifiers: .option)
-        .disabled(model.isBusy)
-        .help(helpText)
-    }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.space, modifiers: .option)
+            .disabled(model.isBusy)
+            .help(model.isRecording ? "Send prompt  ⌥Space" : "Ask AI by voice  ⌥Space")
 
-    private var idleIcon: String {
-        switch model.mode {
-        case .prompt: "sparkles"
-        case .discuss: "waveform"
-        case .normal, .explain: "mic.fill"
-        }
-    }
-
-    private var idleLabel: String {
-        switch model.mode {
-        case .prompt: "Ask AI"
-        case .discuss: model.discussion.isEmpty ? "Speak" : "Follow up"
-        case .normal, .explain: "Dictate"
-        }
-    }
-
-    private var recordingLabel: String {
-        switch model.mode {
-        case .prompt, .discuss: "Send"
-        case .normal, .explain: "Stop"
-        }
-    }
-
-    private var helpText: String {
-        if model.isRecording {
-            return switch model.mode {
-            case .prompt: "Send prompt  ⌥Space"
-            case .discuss: "Send voice message  ⌥Space"
-            case .normal, .explain: "Stop dictation  ⌥Space"
+            if model.isRecording {
+                Button { model.cancelPrompt() } label: {
+                    DockLabel(title: "Cancel", icon: "xmark", showTitle: false)
+                }
+                .buttonStyle(DockButtonStyle(theme: theme))
+                .keyboardShortcut(.cancelAction)
+                .help("Cancel  Esc")
             }
-        }
-        return switch model.mode {
-        case .prompt: "Dictate a prompt  ⌥Space"
-        case .discuss: "Speak to Verba  ⌥Space"
-        case .normal, .explain: "Start dictation  ⌥Space"
         }
     }
 

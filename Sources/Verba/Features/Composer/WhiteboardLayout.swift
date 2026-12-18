@@ -25,15 +25,15 @@ enum Marker {
 /// From top to bottom: title and summary, the steps (up to four per row), then the result.
 struct WhiteboardLayout {
     static let width: CGFloat = 860
-    static let margin: CGFloat = 36
-    static let cardHeight: CGFloat = 168
-    static let columnGap: CGFloat = 52
-    static let rowGap: CGFloat = 58
-    static let headerHeight: CGFloat = 150
-    static let resultHeight: CGFloat = 132
-    static let sectionGap: CGFloat = 46
-    static let bottomPadding: CGFloat = 30
-    static let trayHeight: CGFloat = 16
+    static let margin: CGFloat = 32
+    static let cardHeight: CGFloat = 152
+    static let columnGap: CGFloat = 44
+    static let rowGap: CGFloat = 48
+    static let headerHeight: CGFloat = 116
+    static let resultHeight: CGFloat = 116
+    static let sectionGap: CGFloat = 36
+    static let bottomPadding: CGFloat = 24
+    static let trayHeight: CGFloat = 0
 
     let stepCount: Int
     let perRow: Int
@@ -72,11 +72,11 @@ struct WhiteboardLayout {
     }
 
     var titleFrame: CGRect {
-        CGRect(x: Self.margin, y: 24, width: Self.width - Self.margin * 2, height: 46)
+        CGRect(x: Self.margin, y: 20, width: Self.width - Self.margin * 2, height: 32)
     }
 
     var summaryFrame: CGRect {
-        CGRect(x: Self.margin, y: 88, width: Self.width - Self.margin * 2, height: 44)
+        CGRect(x: Self.margin, y: 58, width: Self.width - Self.margin * 2, height: 40)
     }
 
     var resultFrame: CGRect {
@@ -113,7 +113,7 @@ struct WhiteboardLayout {
         let from = cardFrame(index)
         let target = cardFrame(index + 1)
         if row(of: index) == row(of: index + 1) {
-            return CGPoint(x: (from.maxX + target.minX) / 2, y: from.minY + 46)
+            return CGPoint(x: (from.maxX + target.minX) / 2, y: from.minY + 32)
         }
         return CGPoint(x: (from.midX + target.midX) / 2, y: (from.maxY + target.minY) / 2)
     }

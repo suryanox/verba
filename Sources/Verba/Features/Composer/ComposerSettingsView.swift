@@ -10,6 +10,8 @@ struct ComposerSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            preview
+
             section("Theme") {
                 HStack(spacing: 10) {
                     ForEach(ComposerTheme.allCases) { option in
@@ -60,9 +62,13 @@ struct ComposerSettingsView: View {
             .tint(theme.accent)
 
             Button("Reset typography") { preferences.resetTypography() }
-                .buttonStyle(DockButtonStyle(theme: theme))
+                .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 30)
+                .background(theme.text.opacity(0.07), in: Capsule())
+                .overlay(Capsule().stroke(theme.border))
+                .contentShape(Capsule())
         }
         .foregroundStyle(theme.text)
         .tint(theme.accent)
@@ -70,6 +76,18 @@ struct ComposerSettingsView: View {
         .frame(width: 310)
         .background(theme.background)
         .preferredColorScheme(theme.isDark ? .dark : .light)
+    }
+
+    /// A sample line in the current typeface, size and spacing, so changes can be judged live.
+    private var preview: some View {
+        Text("The quick brown fox jumps over the lazy dog.")
+            .font(.system(size: min(preferences.fontSize, 22), design: preferences.font.swiftUIDesign))
+            .lineSpacing(CGFloat(preferences.fontSize) * (preferences.lineHeight - 1))
+            .foregroundStyle(theme.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(theme.border))
     }
 
     private func section(

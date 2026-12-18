@@ -88,3 +88,27 @@ func cancelledPromptIsDiscarded() async throws {
     #expect(!model.isRecording)
     #expect(!model.isBusy)
 }
+
+@Test("toggleAsk starts a voice prompt from normal mode and inserts the answer")
+@MainActor
+func toggleAskWorksFromNormalMode() async throws {
+    let model = try makePromptModel()
+    #expect(model.mode == .normal)
+
+    model.toggleAsk()
+    #expect(model.isRecording)
+    #expect(model.mode == .prompt)
+
+    for _ in 0..<100 where model.promptText.isEmpty {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+
+    model.toggleAsk()
+    for _ in 0..<100 where model.isBusy {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+
+    #expect(model.text == "WRITE A HAIKU")
+    #expect(model.hasContent)
+    #expect(model.mode == .normal)
+}

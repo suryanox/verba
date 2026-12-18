@@ -40,6 +40,8 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var linkStatus = ""
     /// What the whiteboard shows after explaining a link. Nil when there is nothing to draw.
     @Published var diagram: DiagramContent?
+    /// Incremented whenever a new diagram is generated so the sheet opens even if content matches.
+    @Published private(set) var diagramRevision = 0
     /// True when the current error is about speech permissions, so the banner can offer to open Settings.
     @Published private(set) var errorOpensSettings = false
     /// Conversation turns in Discuss mode, oldest first.
@@ -144,6 +146,16 @@ final class ComposerViewModel: ObservableObject {
         if isRecording {
             stopRecording()
         } else if !isBusy {
+            startRecording()
+        }
+    }
+
+    /// Starts or sends a voice Ask AI prompt directly from the primary Ask button.
+    func toggleAsk() {
+        if isRecording {
+            stopRecording()
+        } else if !isBusy {
+            mode = .prompt
             startRecording()
         }
     }
@@ -274,7 +286,6 @@ final class ComposerViewModel: ObservableObject {
             return
         }
         saveVersion("Before link explanation")
-        diagram = nil
         phase = .enhancing(.explainArticle)
         Task { [weak self] in
             guard let self else { return }
@@ -284,7 +295,12 @@ final class ComposerViewModel: ObservableObject {
                     self?.linkStatus = status
                 }
                 append(result.formatted)
-                diagram = result.diagram
+                if let built = result.diagram {
+                    diagram = built
+                    diagramRevision += 1
+                } else {
+                    diagram = nil
+                }
                 phase = .ready
                 mode = .normal
                 saveVersion("Link explanation")
@@ -304,9 +320,18 @@ final class ComposerViewModel: ObservableObject {
         phase = newPhase
     }
 
+    func bumpDiagramRevision() {
+        diagramRevision += 1
+    }
+
     func fail(_ error: Error, opensSettings: Bool = false) {
         errorOpensSettings = opensSettings
         phase = .error(error.localizedDescription)
+    }
+
+    func failReset() {
+        errorOpensSettings = false
+        phase = .ready
     }
 
     // MARK: - Document
@@ -323,9 +348,11 @@ final class ComposerViewModel: ObservableObject {
     }
 
     func clear() {
+        guard !isBusy else { return }
         recordingGeneration += 1
         saveVersion("Before clear")
         text = ""
+        diagram = nil
         liveSpeech.stop()
         baseText = ""
         phase = .ready

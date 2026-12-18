@@ -1,68 +1,13 @@
 import AppKit
 import SwiftUI
 
-@MainActor
-enum NativeTextEditorActions {
-    private weak static var activeTextView: NSTextView?
-
-    static func register(_ textView: NSTextView) {
-        activeTextView = textView
-    }
-
-    static func undo() {
-        guard let textView = activeTextView else { return }
-        textView.window?.makeFirstResponder(textView)
-        textView.undoManager?.undo()
-    }
-
-    static func redo() {
-        guard let textView = activeTextView else { return }
-        textView.window?.makeFirstResponder(textView)
-        textView.undoManager?.redo()
-    }
-}
-
-/// Everything the editor needs to draw itself. Compared by value (not object identity) so the editor
-/// only restyles when something really changed. Restyling on every keystroke would disturb undo.
-struct EditorStyle: Equatable {
-    var font: NSFont
-    var textColor: NSColor
-    var caretColor: NSColor
-    var selectionColor: NSColor
-    var lineHeightMultiple: CGFloat
-    var columnWidth: CGFloat
-
-    static func == (lhs: EditorStyle, rhs: EditorStyle) -> Bool {
-        lhs.signature == rhs.signature
-    }
-
-    private var signature: String {
-        [
-            font.fontName,
-            String(format: "%.1f", font.pointSize),
-            Self.rgba(textColor),
-            Self.rgba(caretColor),
-            Self.rgba(selectionColor),
-            String(format: "%.2f", lineHeightMultiple),
-            String(format: "%.0f", columnWidth),
-        ].joined(separator: "|")
-    }
-
-    private static func rgba(_ color: NSColor) -> String {
-        guard let rgb = color.usingColorSpace(.sRGB) else { return color.description }
-        return String(
-            format: "%.3f,%.3f,%.3f,%.3f",
-            rgb.redComponent,
-            rgb.greenComponent,
-            rgb.blueComponent,
-            rgb.alphaComponent
-        )
-    }
-}
-
 struct NativeTextEditor: NSViewRepresentable {
     @Binding var text: String
     var style: EditorStyle
+    var theme: ComposerTheme = .midnight
+    var diagram: DiagramContent?
+    var diagramRevision = 0
+    var onDismissDiagram: () -> Void = {}
     /// While true, all programmatic text changes are merged into one undo step.
     var isDictating = false
     /// Called when the person types, pastes, or otherwise edits the text themselves.
@@ -92,9 +37,11 @@ struct NativeTextEditor: NSViewRepresentable {
         textView.apply(style)
         textView.columnWidth = style.columnWidth
         context.coordinator.lastStyle = style
+        context.coordinator.lastDiagramRevision = diagramRevision
 
         NativeTextEditorActions.register(textView)
         scrollView.documentView = textView
+        textView.updateDiagram(diagram, theme: theme, onDismiss: onDismissDiagram, scrollToDiagram: false)
         return scrollView
     }
 
@@ -105,6 +52,9 @@ struct NativeTextEditor: NSViewRepresentable {
 
         updateDictationGrouping(textView, coordinator: coordinator)
 
+        let diagramChanged = coordinator.lastDiagramRevision != diagramRevision
+        coordinator.lastDiagramRevision = diagramRevision
+
         if textView.string != text {
             // Replace through the text system so the change lands on the undo stack.
             coordinator.isApplyingExternalChange = true
@@ -114,14 +64,20 @@ struct NativeTextEditor: NSViewRepresentable {
             textView.apply(style)
             let end = NSRange(location: textView.string.utf16.count, length: 0)
             textView.setSelectedRange(end)
-            textView.scrollRangeToVisible(end)
+            if !diagramChanged {
+                textView.scrollRangeToVisible(end)
+            }
         } else if coordinator.lastStyle != style {
             textView.apply(style)
         }
 
         coordinator.lastStyle = style
         textView.columnWidth = style.columnWidth
+        let bottomScrollInset = max(96, bottomChromeHeight)
+        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: bottomScrollInset, right: 0)
+        scrollView.scrollerInsets = NSEdgeInsets(top: 52, left: 0, bottom: max(90, bottomScrollInset - 6), right: 0)
         textView.updateCursorInsets(top: topChromeHeight, bottom: bottomChromeHeight)
+        textView.updateDiagram(diagram, theme: theme, onDismiss: onDismissDiagram, scrollToDiagram: diagramChanged)
     }
 
     private func updateDictationGrouping(_ textView: NSTextView, coordinator: Coordinator) {
@@ -169,6 +125,7 @@ struct NativeTextEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: NativeTextEditor
         var lastStyle: EditorStyle?
+        var lastDiagramRevision = 0
         var wasDictating = false
         var isApplyingExternalChange = false
 
@@ -178,9 +135,10 @@ struct NativeTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             // Skip echoes of changes that came from the model, to avoid writing state during a view update.
-            guard !isApplyingExternalChange, let textView = notification.object as? NSTextView else { return }
+            guard !isApplyingExternalChange, let textView = notification.object as? NativeTextView else { return }
             parent.text = textView.string
             parent.onUserEdit()
+            textView.relayoutDiagram()
         }
     }
 }
@@ -217,29 +175,35 @@ private extension NSTextView {
     }
 }
 
-/// Keeps the text view at least as tall as the visible area so clicking empty space focuses the editor.
+/// Keeps the text view at least as tall as the visible area and any inline diagram so scrolling stays smooth.
 private final class EditorScrollView: NSScrollView {
     override func layout() {
         super.layout()
-        guard let textView = documentView as? NSTextView else { return }
-        let height = contentSize.height
-        if abs(textView.minSize.height - height) > 0.5 {
-            textView.minSize = NSSize(width: 0, height: height)
-        }
+        guard let textView = documentView as? NativeTextView else { return }
+        textView.updateMinimumHeight(viewportHeight: contentSize.height)
     }
 }
 
 private final class NativeTextView: NSTextView {
     var columnWidth: CGFloat = 700 {
-        didSet { updateHorizontalInset() }
+        didSet {
+            updateHorizontalInset()
+            relayoutDiagram()
+        }
     }
 
     private var topCursorInset: CGFloat = 0
     private var bottomCursorInset: CGFloat = 0
+    private var currentDiagram: DiagramContent?
+    private var currentTheme: ComposerTheme = .midnight
+    private var dismissDiagram: () -> Void = {}
+    private var diagramHost: NSHostingView<InlineWhiteboardCard>?
+    private var diagramFrame: NSRect = .zero
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         updateHorizontalInset()
+        relayoutDiagram()
     }
 
     /// Keeps the text cursor (I-beam) away from the header and toolbar that float over the text.
@@ -250,11 +214,100 @@ private final class NativeTextView: NSTextView {
         window?.invalidateCursorRects(for: self)
     }
 
+    func updateDiagram(
+        _ diagram: DiagramContent?,
+        theme: ComposerTheme,
+        onDismiss: @escaping () -> Void,
+        scrollToDiagram: Bool
+    ) {
+        currentDiagram = diagram
+        currentTheme = theme
+        dismissDiagram = onDismiss
+
+        guard diagram != nil else {
+            if diagramHost != nil {
+                diagramHost?.removeFromSuperview()
+                diagramHost = nil
+                diagramFrame = .zero
+                updateMinimumHeight(viewportHeight: enclosingScrollView?.contentSize.height ?? 0)
+                window?.invalidateCursorRects(for: self)
+            }
+            return
+        }
+
+        relayoutDiagram()
+
+        if scrollToDiagram, diagramFrame != .zero {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.diagramFrame != .zero else { return }
+                self.scrollToVisible(self.diagramFrame.insetBy(dx: 0, dy: -24))
+            }
+        }
+    }
+
+    func relayoutDiagram() {
+        guard let diagram = currentDiagram else { return }
+        let boardWidth = min(columnWidth, max(320, bounds.width - 56))
+        guard boardWidth > 0 else { return }
+
+        let layout = WhiteboardLayout(content: diagram)
+        let boardHeight = boardWidth * (layout.totalHeight / layout.boardSize.width)
+        let cardHeight = boardHeight + 32
+        let originX = max(28, (bounds.width - boardWidth) / 2)
+        let originY = textBottomY() + 24
+
+        let cardView = InlineWhiteboardCard(
+            content: diagram,
+            theme: currentTheme,
+            width: boardWidth,
+            onDismiss: dismissDiagram
+        )
+
+        let host: NSHostingView<InlineWhiteboardCard>
+        if let existing = diagramHost {
+            existing.rootView = cardView
+            host = existing
+        } else {
+            let created = NSHostingView(rootView: cardView)
+            addSubview(created)
+            diagramHost = created
+            host = created
+        }
+
+        let newFrame = NSRect(x: originX, y: originY, width: boardWidth, height: cardHeight)
+        if host.frame != newFrame {
+            host.frame = newFrame
+        }
+        if diagramFrame != newFrame {
+            diagramFrame = newFrame
+            window?.invalidateCursorRects(for: self)
+        }
+        updateMinimumHeight(viewportHeight: enclosingScrollView?.contentSize.height ?? 0)
+    }
+
+    func updateMinimumHeight(viewportHeight: CGFloat) {
+        let diagramBottom = diagramFrame == .zero ? 0 : diagramFrame.maxY + 32
+        let targetHeight = max(viewportHeight, diagramBottom)
+        if abs(minSize.height - targetHeight) > 0.5 {
+            minSize = NSSize(width: 0, height: targetHeight)
+            needsLayout = true
+        }
+    }
+
     override func resetCursorRects() {
         var area = visibleRect
         area.origin.y += topCursorInset
         area.size.height -= topCursorInset + bottomCursorInset
         guard area.height > 0 else { return }
+
+        if diagramFrame != .zero {
+            let maxY = min(area.maxY, diagramFrame.minY)
+            let textHeight = maxY - area.minY
+            if textHeight > 0 {
+                addCursorRect(NSRect(x: area.minX, y: area.minY, width: area.width, height: textHeight), cursor: .iBeam)
+            }
+            return
+        }
         addCursorRect(area, cursor: .iBeam)
     }
 
@@ -265,7 +318,24 @@ private final class NativeTextView: NSTextView {
             guard let self else { return }
             NativeTextEditorActions.register(self)
             window?.makeFirstResponder(self)
+            relayoutDiagram()
         }
+    }
+
+    private func textBottomY() -> CGFloat {
+        let topInset = textContainerInset.height
+        guard !string.isEmpty else { return topInset + 24 }
+        if let textLayoutManager {
+            textLayoutManager.ensureLayout(for: textLayoutManager.documentRange)
+            let usage = textLayoutManager.usageBoundsForTextContainer
+            return topInset + max(24, usage.maxY)
+        }
+        if let layoutManager, let container = textContainer {
+            layoutManager.ensureLayout(for: container)
+            let used = layoutManager.usedRect(for: container)
+            return topInset + max(24, used.maxY)
+        }
+        return topInset + 24
     }
 
     /// Centers the text in a fixed-width reading column.

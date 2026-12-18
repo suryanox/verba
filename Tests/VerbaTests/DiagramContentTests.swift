@@ -156,3 +156,12 @@ func richDeveloperDiagramParsingAndMermaid() throws {
     #expect(mermaid.contains("S2 -->|\"miss\"| S3"))
     #expect(mermaid.contains("Result([\"Cuts database load by 80%\"])"))
 }
+
+@Test("Same-row edge labels sit above the horizontal arrow so the arrowhead stays unobstructed")
+func sameRowEdgeMidpointSitsAboveArrow() {
+    let layout = WhiteboardLayout(stepCount: 3, hasResult: false)
+    let firstCard = layout.cardFrame(0)
+    let midpoint = layout.edgeMidpoint(from: 0)
+
+    #expect(midpoint.y < firstCard.minY + 46)
+}

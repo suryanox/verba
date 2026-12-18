@@ -7,6 +7,7 @@ struct DiscussView: View {
     let bottomChromeHeight: CGFloat
 
     @State private var copiedTurnID: UUID?
+    @State private var addedTurnID: UUID?
 
     private var theme: ComposerTheme {
         preferences.theme
@@ -133,6 +134,7 @@ struct DiscussView: View {
                     .foregroundStyle(theme.text)
                     .lineSpacing(max(3, (preferences.lineHeight - 1) * 10))
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(theme.accent.opacity(theme.isDark ? 0.22 : 0.12), in: bubbleShape)
@@ -195,8 +197,13 @@ struct DiscussView: View {
 
             Button {
                 model.appendDiscussionTurnToDraft(turn)
+                addedTurnID = turn.id
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if addedTurnID == turn.id { addedTurnID = nil }
+                }
             } label: {
-                Image(systemName: "plus.square.on.square")
+                Image(systemName: addedTurnID == turn.id ? "checkmark" : "plus.square.on.square")
                     .font(.system(size: 11, weight: .medium))
                     .frame(width: 24, height: 24)
             }
@@ -248,6 +255,7 @@ struct DiscussView: View {
             .background(theme.text.opacity(0.05), in: Capsule())
             .overlay(Capsule().stroke(theme.border))
         }
+        .help(source.url.absoluteString)
     }
 
     // MARK: - Live states
@@ -266,6 +274,7 @@ struct DiscussView: View {
                 Text(model.discussDraftText.isEmpty ? "Speak now…" : model.discussDraftText)
                     .font(.system(size: 14))
                     .foregroundStyle(model.discussDraftText.isEmpty ? theme.muted : theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 8)

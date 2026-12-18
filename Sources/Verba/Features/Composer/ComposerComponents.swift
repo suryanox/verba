@@ -10,7 +10,7 @@ struct DockHover: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .foregroundStyle(isEnabled ? theme.text.opacity(0.88) : theme.muted.opacity(0.45))
+            .foregroundStyle(isEnabled ? theme.text.opacity(0.88) : theme.muted.opacity(0.65))
             .background(Capsule().fill(theme.text.opacity(fillOpacity)))
             .contentShape(Capsule())
             .onHover { isHovered = $0 }
@@ -23,6 +23,30 @@ struct DockHover: ViewModifier {
             return 0.16
         }
         return isHovered ? 0.08 : 0
+    }
+}
+
+/// The card surface shared by the prompt, activity and error cards: one place to tune radius, border and shadow.
+struct FloatingCardStyle: ViewModifier {
+    let theme: ComposerTheme
+    var verticalPadding: CGFloat = 10
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        content
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .padding(.vertical, verticalPadding)
+            .frame(maxWidth: 620, alignment: .leading)
+            .background(theme.surface, in: shape)
+            .overlay(shape.stroke(theme.border))
+            .shadow(color: .black.opacity(theme.isDark ? 0.35 : 0.1), radius: 16, y: 6)
+    }
+}
+
+extension View {
+    func floatingCard(theme: ComposerTheme, verticalPadding: CGFloat = 10) -> some View {
+        modifier(FloatingCardStyle(theme: theme, verticalPadding: verticalPadding))
     }
 }
 
@@ -82,5 +106,33 @@ struct WaveformView: View {
             }
             .frame(height: 20)
         }
+    }
+}
+
+/// Empty-state prompt aligned with the native editor's centered reading column.
+struct EditorPlaceholder: View {
+    let theme: ComposerTheme
+    let fontSize: CGFloat
+    let fontDesign: Font.Design
+    let columnWidth: CGFloat
+    let isRecording: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let inset = max(28, (proxy.size.width - columnWidth) / 2) + 5
+            VStack(alignment: .leading, spacing: 8) {
+                Text(isRecording ? "Listening…" : "Start writing")
+                    .font(.system(size: fontSize + 3, design: fontDesign))
+                    .foregroundStyle(theme.muted.opacity(0.75))
+                Text("Type here, or press ⌥Space and speak.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(theme.muted.opacity(0.5))
+            }
+            .padding(.leading, inset)
+            .padding(.trailing, 28)
+            .padding(.top, 80)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
     }
 }

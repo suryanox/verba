@@ -129,14 +129,14 @@ struct ArticleLesson: Equatable {
 
     /// Removes markdown the model sometimes adds, like **bold** and # headings.
     private static func clean(_ line: String) -> String {
-        let plain = line.replacingOccurrences(of: "*", with: "")
+        let plain = line.replacingOccurrences(of: "**", with: "")
         let trimmed = plain.trimmingCharacters(in: .whitespacesAndNewlines)
         return String(trimmed.drop(while: { $0 == "#" || $0 == " " }))
     }
 
     private static func stripBullet(_ line: String) -> String {
         var result = line
-        if let range = result.range(of: #"^\s*([-•–]|\d+[.)])\s+"#, options: .regularExpression) {
+        if let range = result.range(of: #"^\s*([-•–*]|\d+[.)])\s+"#, options: .regularExpression) {
             result.removeSubrange(range)
         }
         return result.trimmingCharacters(in: .whitespacesAndNewlines)

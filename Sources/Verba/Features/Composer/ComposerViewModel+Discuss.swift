@@ -90,7 +90,6 @@ extension ComposerViewModel {
     func visualize(_ sourceText: String, fallbackTitle: String = "Flow Diagram") {
         let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isBusy, !isRecording else { return }
-        diagram = nil
         setPhase(.enhancing(.makeDiagram))
 
         Task { [weak self] in
@@ -101,6 +100,7 @@ extension ComposerViewModel {
                 if let lesson = ArticleLesson.parse(cleaned),
                    let built = DiagramContent(lesson: lesson, fallbackTitle: fallbackTitle) {
                     diagram = built
+                    bumpDiagramRevision()
                     setPhase(.ready)
                 } else {
                     fail(DiagramError.notEnoughSteps)

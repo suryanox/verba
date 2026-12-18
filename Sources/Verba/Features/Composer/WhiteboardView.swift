@@ -1,12 +1,14 @@
+import AppKit
 import SwiftUI
 
-/// A whiteboard that explains something at a glance: what it is, how it works step by step, and what came out.
-/// The drawing is in WhiteboardDrawing.swift, and the boxes and arrows are marker strokes from Sketch.swift.
+/// A plain, clean whiteboard diagram: title, summary, crisp connected step cards, and result.
 struct WhiteboardView: View {
     let content: DiagramContent
 
-    let ink = StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round)
-    let thin = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+    private static let boardFill = Color.white
+    private static let boardBorder = Color(red: 0.86, green: 0.88, blue: 0.91)
+    private static let primaryInk = Color(red: 0.11, green: 0.13, blue: 0.16)
+    private static let secondaryInk = Color(red: 0.40, green: 0.44, blue: 0.51)
 
     var layout: WhiteboardLayout {
         WhiteboardLayout(content: content)
@@ -15,110 +17,12 @@ struct WhiteboardView: View {
     var body: some View {
         let size = layout.boardSize
         ZStack(alignment: .topLeading) {
-            surface(size)
-            sketches(size)
-            icons(size)
-            writing(size)
-            tray(size)
-        }
-        .frame(width: size.width, height: layout.totalHeight, alignment: .topLeading)
-    }
-
-    // MARK: - The board
-
-    private func surface(_ size: CGSize) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let paper = LinearGradient(
-            colors: [Color(white: 0.99), Color(red: 0.93, green: 0.94, blue: 0.92)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        let frame = LinearGradient(
-            colors: [Color(white: 0.87), Color(white: 0.62)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        return shape
-            .fill(paper)
-            .overlay(shape.strokeBorder(frame, lineWidth: 8))
-            .frame(width: size.width, height: size.height)
-    }
-
-    private func tray(_ size: CGSize) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(LinearGradient(
-                    colors: [Color(white: 0.82), Color(white: 0.6)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ))
-                .frame(width: 270, height: 8)
-
-            HStack(spacing: 8) {
-                pen(Marker.blue)
-                pen(Marker.red)
-                pen(Marker.green)
-                pen(Marker.ink)
-                eraser
-            }
-            .offset(y: -8)
-        }
-        .position(x: size.width / 2, y: size.height + 5)
-    }
-
-    private func pen(_ color: Color) -> some View {
-        HStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.95)).frame(width: 8, height: 8)
-            Capsule().fill(color).frame(width: 26, height: 8)
-        }
-        .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-    }
-
-    private var eraser: some View {
-        RoundedRectangle(cornerRadius: 2)
-            .fill(Color(white: 0.3))
-            .frame(width: 30, height: 10)
-            .overlay(alignment: .top) {
-                RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.7)).frame(height: 4)
-            }
-            .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-    }
-
-    // MARK: - Icons
-
-    /// A simple picture for each step, tilted a little like it was drawn by hand, and a seal for the result.
-    private func icons(_ size: CGSize) -> some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(content.steps.indices, id: \.self) { index in
-                let step = content.steps[index]
-                let frame = layout.cardFrame(index)
-                Image(systemName: step.icon)
-                    .font(.system(size: 30, weight: .regular))
-                    .foregroundStyle(Marker.color(for: step.kind))
-                    .rotationEffect(.degrees(index.isMultiple(of: 2) ? -5 : 5))
-                    .position(x: frame.midX, y: frame.minY + 46)
-            }
-
-            if content.hasResult {
-                let frame = layout.resultFrame
-                Image(systemName: "checkmark.seal")
-                    .font(.system(size: 34, weight: .regular))
-                    .foregroundStyle(Marker.green)
-                    .rotationEffect(.degrees(-6))
-                    .position(x: frame.minX + 46, y: frame.midY)
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-    }
-
-    // MARK: - Handwriting
-
-    private func writing(_ size: CGSize) -> some View {
-        ZStack(alignment: .topLeading) {
+            boardSurface(size)
             headerText
+            connectors(size)
 
             ForEach(content.steps.indices, id: \.self) { index in
-                stepText(index)
+                stepCard(index)
             }
 
             ForEach(0 ..< max(content.steps.count - 1, 0), id: \.self) { index in
@@ -126,10 +30,20 @@ struct WhiteboardView: View {
             }
 
             if content.hasResult {
-                resultText
+                resultCard
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .frame(width: size.width, height: layout.totalHeight, alignment: .topLeading)
+    }
+
+    // MARK: - Surface & Header
+
+    private func boardSurface(_ size: CGSize) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return shape
+            .fill(Self.boardFill)
+            .overlay(shape.stroke(Self.boardBorder, lineWidth: 1))
+            .frame(width: size.width, height: size.height)
     }
 
     @ViewBuilder
@@ -138,100 +52,256 @@ struct WhiteboardView: View {
         let summary = layout.summaryFrame
 
         Text(content.title)
-            .font(marker(31))
-            .foregroundStyle(Marker.ink)
+            .font(.system(size: 21, weight: .bold))
+            .foregroundStyle(Self.primaryInk)
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(width: title.width, alignment: .leading)
+            .minimumScaleFactor(0.75)
+            .frame(width: title.width, height: title.height, alignment: .leading)
             .position(x: title.midX, y: title.midY)
 
-        Text(content.summary)
-            .font(marker(16, thin: true))
-            .foregroundStyle(Marker.ink.opacity(0.75))
-            .lineLimit(2)
-            .frame(width: summary.width, height: summary.height, alignment: .topLeading)
-            .position(x: summary.midX, y: summary.midY)
+        if !content.summary.isEmpty {
+            Text(content.summary)
+                .font(.system(size: 13.5))
+                .foregroundStyle(Self.secondaryInk)
+                .lineLimit(2)
+                .frame(width: summary.width, height: summary.height, alignment: .topLeading)
+                .position(x: summary.midX, y: summary.midY)
+        }
+
+        Rectangle()
+            .fill(Self.boardBorder)
+            .frame(width: title.width, height: 1)
+            .position(x: title.midX, y: WhiteboardLayout.headerHeight - 14)
     }
 
-    @ViewBuilder
-    private func stepText(_ index: Int) -> some View {
+    // MARK: - Steps
+
+    private func stepCard(_ index: Int) -> some View {
         let step = content.steps[index]
         let frame = layout.cardFrame(index)
+        let accent = Marker.color(for: step.kind)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
 
-        Text(step.name)
-            .font(marker(16))
-            .foregroundStyle(Marker.ink)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .frame(width: frame.width - 20, height: 38)
-            .position(x: frame.midX, y: frame.minY + 98)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("\(index + 1)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(accent)
+                    .frame(width: 20, height: 20)
+                    .background(accent.opacity(0.12), in: Circle())
 
-        Text(step.caption)
-            .font(marker(12.5, thin: true))
-            .foregroundStyle(Marker.ink.opacity(0.7))
-            .multilineTextAlignment(.center)
-            .lineLimit(3)
-            .minimumScaleFactor(0.85)
-            .frame(width: frame.width - 24, height: 48)
-            .position(x: frame.midX, y: frame.minY + 138)
+                Spacer(minLength: 4)
 
-        Text("\(index + 1)")
-            .font(marker(13))
-            .foregroundStyle(Marker.red)
-            .position(x: frame.minX + 2, y: frame.minY + 2)
+                Image(systemName: step.icon)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(accent.opacity(0.85))
+            }
+
+            Text(step.name)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(Self.primaryInk)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !step.caption.isEmpty {
+                Text(step.caption)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Self.secondaryInk)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+        .background(accent.opacity(0.03), in: shape)
+        .background(Color.white, in: shape)
+        .overlay(shape.stroke(accent.opacity(0.35), lineWidth: 1.25))
+        .position(x: frame.midX, y: frame.midY)
     }
 
     @ViewBuilder
     private func edgeLabel(_ index: Int) -> some View {
         let label = content.steps[index].edgeLabel
         if !label.isEmpty {
+            let isSameRow = layout.row(of: index) == layout.row(of: index + 1)
             Text(label)
-                .font(marker(10.5, thin: true))
-                .foregroundStyle(Marker.ink)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Self.secondaryInk)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(Color(white: 0.985), in: Capsule())
-                .overlay(Capsule().stroke(Marker.ink.opacity(0.35), lineWidth: 1))
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().stroke(Self.boardBorder, lineWidth: 1))
+                .frame(maxWidth: isSameRow ? WhiteboardLayout.columnGap + 18 : 160)
                 .position(layout.edgeMidpoint(from: index))
         }
     }
 
-    @ViewBuilder
-    private var resultText: some View {
+    // MARK: - Result
+
+    private var resultCard: some View {
         let frame = layout.resultFrame
         let hasFindings = !content.findings.isEmpty
-        let headlineWidth = hasFindings ? CGFloat(290) : frame.width - 110
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
 
-        Text("RESULT")
-            .font(marker(12))
-            .tracking(2)
-            .foregroundStyle(Marker.green)
-            .frame(width: headlineWidth, alignment: .leading)
-            .position(x: frame.minX + 86 + headlineWidth / 2, y: frame.minY + 26)
+        return HStack(alignment: .center, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("RESULT", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(1)
+                    .foregroundStyle(Marker.green)
 
-        Text(content.headline)
-            .font(marker(24))
-            .foregroundStyle(Marker.ink)
-            .lineLimit(3)
-            .minimumScaleFactor(0.7)
-            .frame(width: headlineWidth, height: 76, alignment: .topLeading)
-            .position(x: frame.minX + 86 + headlineWidth / 2, y: frame.midY + 14)
+                Text(content.headline)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Self.primaryInk)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: hasFindings ? 300 : .infinity, alignment: .leading)
 
-        ForEach(content.findings.indices, id: \.self) { index in
-            Text(content.findings[index])
-                .font(marker(14.5))
-                .foregroundStyle(Marker.ink)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .frame(width: frame.width - 450, height: 30, alignment: .leading)
-                .position(x: frame.minX + 430 + (frame.width - 450) / 2, y: frame.minY + 30 + CGFloat(index) * 32)
+            if hasFindings {
+                Rectangle()
+                    .fill(Marker.green.opacity(0.25))
+                    .frame(width: 1, height: frame.height - 36)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(content.findings.indices, id: \.self) { index in
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(Marker.green)
+                                .padding(.top, 3)
+
+                            Text(content.findings[index])
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Self.primaryInk)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(width: frame.width, height: frame.height, alignment: .leading)
+        .background(Marker.green.opacity(0.05), in: shape)
+        .background(Color.white, in: shape)
+        .overlay(shape.stroke(Marker.green.opacity(0.35), lineWidth: 1.25))
+        .position(x: frame.midX, y: frame.midY)
+    }
+}
+
+/// Inline whiteboard container embedded directly inside the document column.
+struct InlineWhiteboardCard: View {
+    let content: DiagramContent
+    let theme: ComposerTheme
+    let width: CGFloat
+    let onDismiss: () -> Void
+
+    @State private var copiedImage = false
+    @State private var copiedMermaid = false
+
+    var body: some View {
+        let layout = WhiteboardLayout(content: content)
+        let boardHeight = width * (layout.totalHeight / layout.boardSize.width)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Label("Whiteboard", systemImage: "rectangle.on.rectangle")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.muted)
+
+                Spacer()
+
+                actionButton(
+                    copiedMermaid ? "Copied Mermaid" : "Mermaid",
+                    icon: copiedMermaid ? "checkmark" : "chevron.left.forwardslash.chevron.right",
+                    action: copyMermaid
+                )
+                .help("Copy as Mermaid flowchart")
+
+                actionButton(
+                    copiedImage ? "Copied" : "Copy image",
+                    icon: copiedImage ? "checkmark" : "doc.on.doc",
+                    action: copyImage
+                )
+                .help("Copy whiteboard image")
+
+                actionButton("Save PNG", icon: "square.and.arrow.down", action: saveImage)
+                    .help("Save whiteboard as PNG")
+
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(theme.muted)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Remove diagram")
+            }
+
+            WhiteboardView(content: content)
+                .scaleEffect(width / layout.boardSize.width, anchor: .topLeading)
+                .frame(width: width, height: boardHeight, alignment: .topLeading)
+                .shadow(color: .black.opacity(theme.isDark ? 0.28 : 0.08), radius: 10, y: 4)
+        }
+        .frame(width: width, alignment: .leading)
+    }
+
+    private func actionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .medium))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(theme.muted)
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(theme.text.opacity(0.06), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func copyImage() {
+        guard let image = renderBoardImage() else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([image])
+        copiedImage = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copiedImage = false
         }
     }
 
-    /// Marker Felt ships with macOS. If it is ever missing, SwiftUI falls back to the system font.
-    func marker(_ size: CGFloat, thin: Bool = false) -> Font {
-        .custom(thin ? "MarkerFelt-Thin" : "MarkerFelt-Wide", size: size)
+    private func saveImage() {
+        guard let image = renderBoardImage() else { return }
+        try? DocumentExporter.exportPNG(image: image, title: content.title)
+    }
+
+    private func copyMermaid() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(content.mermaid, forType: .string)
+        copiedMermaid = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copiedMermaid = false
+        }
+    }
+
+    private func renderBoardImage() -> NSImage? {
+        let renderer = ImageRenderer(content: WhiteboardView(content: content))
+        renderer.scale = 2
+        return renderer.nsImage
     }
 }

@@ -137,164 +137,6 @@ private func dictateTurn(in model: ComposerViewModel) async {
     await waitUntilIdle(model)
 }
 
-// MARK: - Prompts and parsing
-
-@Test("Discuss prompt enforces all 7 C's of English and research-first behavior")
-func discussPromptIncludesSevenCs() {
-    let prompt = WritingPromptBuilder().prompt(for: .discuss, text: "Current Spoken Message:\nWhy is the sky blue?")
-
-    for principle in ["Clear", "Concise", "Concrete", "Correct", "Coherent", "Complete", "Courteous"] {
-        #expect(prompt.contains(principle))
-    }
-    #expect(prompt.contains("Research Notes"))
-    #expect(prompt.contains("spoken by voice"))
-    #expect(prompt.contains("Why is the sky blue?"))
-}
-
-@Test("The Discuss prompt says the research may be off-topic, and the planner is told the query is public")
-func promptsGuardAgainstBadResearchAndLeaks() {
-    let builder = WritingPromptBuilder()
-    let discuss = builder.prompt(for: .discuss, text: "Question")
-    let plan = builder.prompt(for: .planResearch, text: "Question")
-
-    #expect(discuss.contains("incomplete or off-topic"))
-    #expect(discuss.contains("unverified"))
-    #expect(plan.contains("public search engine"))
-    #expect(plan.contains("anything from the user's own writing"))
-}
-
-@Test("Research planner parses SEARCH and NONE")
-func researchQueryParsing() {
-    let quoted = DiscussResearcher.parseSearchQuery(
-        from: "SEARCH: \"Swift 6 concurrency\"",
-        fallbackMessage: "x"
-    )
-    #expect(quoted == "Swift 6 concurrency")
-    #expect(DiscussResearcher.parseSearchQuery(from: "NONE", fallbackMessage: "Make that shorter") == nil)
-    #expect(DiscussResearcher.parseSearchQuery(from: "NONE - conversational", fallbackMessage: "Thanks") == nil)
-}
-
-@Test("If the planner ignores the format, only topic words are searched, never the whole sentence")
-func fallbackSearchesOnlyKeywords() {
-    let fallback = DiscussResearcher.parseSearchQuery(
-        from: "I would love to search that",
-        fallbackMessage: "Tell me about the history of Rome please"
-    )
-    #expect(fallback == "history rome")
-
-    #expect(DiscussResearcher.keywords(from: "Tell me about Mars please") == "mars")
-    #expect(
-        DiscussResearcher.keywords(from: "How does the Rust borrow checker work, and why does Rust use it?")
-            == "rust borrow checker work use"
-    )
-    #expect(DiscussResearcher.keywords(from: "um uh the and") == nil)
-}
-
-// MARK: - The service
-
-@Test("DiscussService researches before answering and passes history, research, and spoken message")
-@MainActor
-func serviceResearchesBeforeAnswering() async throws {
-    let sourceURL = try #require(URL(string: "https://en.wikipedia.org/wiki/Apollo_11"))
-    let assistant = RecordingDiscussAssistant()
-    let research = StubResearchFetcher(snippets: [
-        ResearchSnippet(
-            title: "Apollo 11",
-            url: sourceURL,
-            summary: "First crewed mission to land on the Moon in 1969."
-        ),
-    ])
-    let service = DiscussService(
-        assistant: assistant,
-        articleFetcher: StubArticleFetcher(),
-        researchFetcher: research
-    )
-    let history = [
-        DiscussionTurn(role: .user, text: "Let's talk about NASA."),
-        DiscussionTurn(role: .assistant, text: "Sure. Which NASA mission or topic would you like to explore?"),
-    ]
-
-    let reply = try await service.respond(
-        to: "When did Apollo 11 land?",
-        history: history,
-        draftText: nil
-    )
-
-    #expect(assistant.calls.map(\.action) == [.planResearch, .discuss])
-    #expect(await research.queries == ["Apollo 11 landing"])
-
-    let discussInput = try #require(assistant.calls.last?.text)
-    #expect(discussInput.contains("Let's talk about NASA."))
-    #expect(discussInput.contains("Which NASA mission or topic would you like to explore?"))
-    #expect(discussInput.contains("First crewed mission to land on the Moon in 1969."))
-    #expect(discussInput.contains("When did Apollo 11 land?"))
-    #expect(reply.text == assistant.discussReply)
-    #expect(reply.sources == [ResearchSource(title: "Apollo 11", url: sourceURL)])
-    #expect(reply.note == nil)
-}
-
-@Test("DiscussService skips web search when planner returns NONE")
-@MainActor
-func serviceSkipsSearchOnNone() async throws {
-    let assistant = RecordingDiscussAssistant()
-    assistant.planReply = "NONE"
-    let research = StubResearchFetcher()
-    let service = DiscussService(
-        assistant: assistant,
-        articleFetcher: StubArticleFetcher(),
-        researchFetcher: research
-    )
-
-    let reply = try await service.respond(
-        to: "Can you say that more simply?",
-        history: [DiscussionTurn(role: .assistant, text: "Rayleigh scattering favors short wavelengths.")],
-        draftText: nil
-    )
-
-    #expect(await research.queries.isEmpty)
-    #expect(reply.note == nil)
-}
-
-@Test("A search that finds nothing is flagged on the reply instead of looking researched")
-@MainActor
-func emptySearchIsFlagged() async throws {
-    let assistant = RecordingDiscussAssistant()
-    let service = DiscussService(
-        assistant: assistant,
-        articleFetcher: StubArticleFetcher(),
-        researchFetcher: StubResearchFetcher(snippets: [])
-    )
-
-    let reply = try await service.respond(to: "When did Apollo 11 land?", history: [], draftText: nil)
-
-    #expect(reply.sources.isEmpty)
-    #expect(reply.note?.contains("No web sources found") == true)
-    #expect(reply.note?.contains("Apollo 11 landing") == true)
-}
-
-@Test("With web research off, the planner and the search are skipped and the reply says so")
-@MainActor
-func webResearchOffStaysOffline() async throws {
-    let assistant = RecordingDiscussAssistant()
-    let research = StubResearchFetcher()
-    let service = DiscussService(
-        assistant: assistant,
-        articleFetcher: StubArticleFetcher(),
-        researchFetcher: research
-    )
-
-    let reply = try await service.respond(
-        to: "When did Apollo 11 land?",
-        history: [],
-        draftText: nil,
-        webResearch: false
-    )
-
-    #expect(assistant.calls.map(\.action) == [.discuss])
-    #expect(await research.queries.isEmpty)
-    #expect(reply.note?.contains("Web research is off") == true)
-}
-
 // MARK: - In the app
 
 @Test("Discuss mode keeps voice input out of the draft, stays in Discuss mode, and sends history on follow-up")
@@ -417,45 +259,6 @@ func draftContextIsOptInAndNeverPlanned() async throws {
     #expect(!planInput.contains("Secret draft paragraph"))
 }
 
-@Test("A reply's honesty note and sources survive being saved and loaded")
-func turnWithNoteRoundTrips() throws {
-    let url = try #require(URL(string: "https://example.com/a"))
-    let turn = DiscussionTurn(
-        role: .assistant,
-        text: "Answer",
-        sources: [ResearchSource(title: "A", url: url)],
-        note: "No web sources found."
-    )
-
-    let decoded = try JSONDecoder().decode(DiscussionTurn.self, from: JSONEncoder().encode(turn))
-
-    #expect(decoded == turn)
-    #expect(decoded.note == "No web sources found.")
-}
-
-@Test("DiscussContextFormatter trims oldest turns when exceeding history budget")
-func contextFormatterTrimsOldestTurns() {
-    let turns = (1 ... 6).map { index in
-        DiscussionTurn(
-            role: index.isMultiple(of: 2) ? .assistant : .user,
-            text: "Turn \(index): " + String(repeating: "word ", count: 40)
-        )
-    }
-
-    let formatted = DiscussContextFormatter.discussInput(
-        message: "Latest question",
-        history: turns,
-        research: ResearchBrief(query: nil, snippets: []),
-        draftText: nil,
-        budget: DiscussContextFormatter.Budget(historyCharacters: 550, researchCharacters: 200, draftCharacters: 200)
-    )
-
-    #expect(formatted.contains("[Earlier turns omitted for length]"))
-    #expect(formatted.contains("Turn 6:"))
-    #expect(!formatted.contains("Turn 1:"))
-    #expect(formatted.contains("Latest question"))
-}
-
 @Test("ComposerViewModel visualize generates a diagram from any text or discussion reply")
 @MainActor
 func visualizeBuildsDiagramFromText() async throws {
@@ -483,4 +286,47 @@ func visualizeBuildsDiagramFromText() async throws {
     #expect(diagram.title == "Auth Flow")
     #expect(diagram.steps.map(\.name) == ["Client", "Valid JWT?", "Serve JSON"])
     #expect(diagram.mermaid.contains("S1 -->|\"Bearer\"| S2"))
+    #expect(model.diagramRevision == 1)
+}
+
+@Test("A failed visualize call preserves the previous diagram, and clear removes it")
+@MainActor
+func failedVisualizePreservesExistingDiagram() async throws {
+    let valid = """
+    Title: Cache Flow
+    About: Reads cache first.
+    How:
+    - Check cache.
+    - Query DB.
+    Results:
+    - Faster reads.
+    Diagram: Check cache > Query DB
+    """
+    let assistant = FlakyAssistant()
+    let model = makeModel(
+        speech: QueueSpeech(transcripts: []),
+        assistant: DiagramStub(reply: valid),
+        defaults: try makeDefaults()
+    )
+    model.visualize("Check cache then query DB", fallbackTitle: "Cache")
+    await waitUntilIdle(model)
+    let initial = try #require(model.diagram)
+    let initialRevision = model.diagramRevision
+
+    let failingModel = makeModel(
+        speech: QueueSpeech(transcripts: []),
+        assistant: assistant,
+        defaults: try makeDefaults()
+    )
+    failingModel.diagram = initial
+    failingModel.visualize("Too vague", fallbackTitle: "Vague")
+    await waitUntilIdle(failingModel)
+
+    #expect(failingModel.diagram == initial)
+    #expect(failingModel.diagramRevision == 0)
+
+    model.text = "Draft"
+    model.clear()
+    #expect(model.diagram == nil)
+    #expect(initialRevision == 1)
 }

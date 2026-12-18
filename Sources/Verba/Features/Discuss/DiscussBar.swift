@@ -6,7 +6,7 @@ struct DiscussBar: View {
     let theme: ComposerTheme
 
     var body: some View {
-        DockGroup(theme: theme, caption: "Voice only") {
+        DockGroup(theme: theme) {
             DictationButton(model: model, theme: theme, showTitle: true)
 
             if model.isRecording {

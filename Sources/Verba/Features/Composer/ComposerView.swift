@@ -6,7 +6,7 @@ struct ComposerView: View {
     @ObservedObject var preferences: ComposerPreferences
 
     @State private var showSettings = false
-    @State private var showDiagram = false
+    @State private var showHistory = false
     @State private var chromeVisible = true
 
     private var theme: ComposerTheme {
@@ -15,7 +15,7 @@ struct ComposerView: View {
 
     /// In focus mode the header and toolbar fade out while typing and return when the mouse moves.
     private var isChromeHidden: Bool {
-        guard model.mode != .discuss, preferences.focusMode, !chromeVisible, !showSettings else { return false }
+        guard preferences.focusMode, !chromeVisible, !showSettings, !showHistory else { return false }
         if case .error = model.phase {
             return false
         }
@@ -24,8 +24,8 @@ struct ComposerView: View {
 
     /// How tall the controls floating at the bottom are right now, so the text cursor stays off them.
     private var bottomChromeHeight: CGFloat {
-        let controls: CGFloat = model.mode == .explain ? 132 : 150
-        var hasStatusCard = model.isPromptActive || model.isLinkActive
+        let controls: CGFloat = model.hasContent ? 148 : 88
+        var hasStatusCard = model.isPromptActive || model.isLinkActive || model.phase == .enhancing(.makeDiagram)
         if case .error = model.phase { hasStatusCard = true }
         return controls + (hasStatusCard ? 84 : 0)
     }
@@ -44,7 +44,7 @@ struct ComposerView: View {
     var body: some View {
         ZStack {
             theme.background.ignoresSafeArea()
-            editor
+            writingEditor
 
             VStack(spacing: 0) {
                 header
@@ -69,7 +69,7 @@ struct ComposerView: View {
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .animation(.easeInOut(duration: 0.2), value: isChromeHidden)
         .animation(.snappy(duration: 0.25), value: model.phase)
-        .animation(.snappy(duration: 0.25), value: model.mode)
+        .animation(.snappy(duration: 0.25), value: model.hasContent)
         .onChange(of: model.text) { _, _ in
             if preferences.focusMode {
                 chromeVisible = false
@@ -80,95 +80,51 @@ struct ComposerView: View {
                 chromeVisible = true
             }
         }
-        .onChange(of: model.diagram) { _, newValue in
-            showDiagram = newValue != nil
-        }
-        .sheet(isPresented: $showDiagram) {
-            if let content = model.diagram {
-                DiagramSheet(content: content, theme: theme) { showDiagram = false }
-            }
-        }
     }
 
     // MARK: - Editor
 
-    /// The writing editor stays alive while you discuss, just hidden, so its undo history and selection survive
-    /// a trip to Discuss and back.
-    private var editor: some View {
-        ZStack(alignment: .top) {
-            writingEditor
-                .opacity(isDiscussing ? 0 : 1)
-                .allowsHitTesting(!isDiscussing)
-
-            if isDiscussing {
-                DiscussView(model: model, preferences: preferences, bottomChromeHeight: bottomChromeHeight)
-            }
-        }
-    }
-
-    private var isDiscussing: Bool {
-        model.mode == .discuss
-    }
-
-    /// While hidden, the editor is told its whole area is covered, so its text cursor never shows over Discuss.
     private var writingEditor: some View {
-        ZStack(alignment: .top) {
-            NativeTextEditor(
-                text: $model.text,
-                style: editorStyle,
-                isDictating: model.isRecording && !isDiscussing,
-                onUserEdit: { model.exitMode() },
-                topChromeHeight: isDiscussing ? 100_000 : (isChromeHidden ? 0 : 52),
-                bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
-            )
-
-            if model.text.isEmpty {
-                placeholder
+        NativeTextEditor(
+            text: $model.text,
+            style: editorStyle,
+            theme: theme,
+            diagram: model.diagram,
+            diagramRevision: model.diagramRevision,
+            onDismissDiagram: { model.dismissDiagram() },
+            isDictating: model.isRecording,
+            onUserEdit: { model.exitMode() },
+            topChromeHeight: isChromeHidden ? 0 : 52,
+            bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
+        )
+        .overlay {
+            if model.text.isEmpty, model.diagram == nil {
+                EditorPlaceholder(
+                    theme: theme,
+                    fontSize: preferences.fontSize,
+                    fontDesign: preferences.font.swiftUIDesign,
+                    columnWidth: preferences.column.width,
+                    isRecording: model.isRecording
+                )
             }
         }
-    }
-
-    private var placeholder: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(model.isRecording ? "Listening…" : "Start writing")
-                .font(.system(size: preferences.fontSize + 3, design: preferences.font.swiftUIDesign))
-                .foregroundStyle(theme.muted.opacity(0.75))
-            Text("Type here, or press ⌥Space and speak.")
-                .font(.system(size: 13))
-                .foregroundStyle(theme.muted.opacity(0.5))
-        }
-        .padding(.leading, 5)
-        .frame(maxWidth: preferences.column.width, alignment: .leading)
-        .padding(.horizontal, 28)
-        .padding(.top, 80)
-        .allowsHitTesting(false)
     }
 
     // MARK: - Bottom controls
 
-    /// The mode switcher is always there. Below it, the controls follow what you're doing: the full toolbar
-    /// while writing, a lone Ask AI button in Ask AI mode, and a link field in Explain mode.
+    /// Always keeps one Ask button and an Explain link bar; text improvement tools appear once text is present.
     @ViewBuilder
     private var bottomControls: some View {
-        ModeSwitcher(model: model, theme: theme)
-
-        switch model.mode {
-        case .normal:
-            ComposerDock(model: model, theme: theme).transition(.opacity)
-        case .prompt:
-            AskBar(model: model, theme: theme).transition(.opacity)
-        case .explain:
-            if !model.isLinkActive {
-                ExplainBar(model: model, theme: theme).transition(.opacity)
-            }
-        case .discuss:
-            DiscussBar(model: model, theme: theme).transition(.opacity)
+        if model.hasContent {
+            ComposerDock(model: model, theme: theme)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+
+        AskAndExplainBar(model: model, theme: theme)
     }
 
-    // MARK: - Prompt card
+    // MARK: - Status cards
 
-    /// Shows the prompt as you speak it, then while the AI is working on it.
     @ViewBuilder
     private var promptCard: some View {
         if model.isPromptActive {
@@ -199,7 +155,6 @@ struct ComposerView: View {
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(DockButtonStyle(theme: theme))
-                    .keyboardShortcut(.cancelAction)
                     .help("Cancel  Esc")
                 } else {
                     ProgressView()
@@ -207,18 +162,10 @@ struct ComposerView: View {
                         .frame(width: 28, height: 28)
                 }
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .padding(.vertical, 10)
-            .frame(maxWidth: 620, alignment: .leading)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(theme.border))
-            .shadow(color: .black.opacity(theme.isDark ? 0.35 : 0.1), radius: 16, y: 6)
+            .floatingCard(theme: theme)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
-
-    // MARK: - Explain a link
 
     @ViewBuilder
     private var linkCard: some View {
@@ -238,9 +185,9 @@ struct ComposerView: View {
         if model.phase == .enhancing(.makeDiagram) {
             ActivityCard(
                 theme: theme,
-                icon: "pencil.and.scribble",
+                icon: "rectangle.on.rectangle",
                 label: "DIAGRAM",
-                message: "Drawing whiteboard & Mermaid flow…"
+                message: "Drawing whiteboard diagram…"
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
@@ -264,13 +211,14 @@ struct ComposerView: View {
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
 
-            if model.diagram != nil {
-                headerButton("Show diagram", icon: "pencil.and.scribble") { showDiagram = true }
-            }
+            headerButton("History", icon: "clock.arrow.circlepath") { showHistory.toggle() }
+                .popover(isPresented: $showHistory, arrowEdge: .bottom) {
+                    ComposerHistoryView(model: model, theme: theme) { showHistory = false }
+                }
 
             headerButton("Export as text  ⌘S", icon: "square.and.arrow.down") { model.exportDocument() }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(model.text.isEmpty || model.mode == .discuss)
+                .disabled(model.text.isEmpty)
 
             headerButton("Appearance", icon: "textformat.size") { showSettings.toggle() }
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) {
@@ -297,12 +245,6 @@ struct ComposerView: View {
     }
 
     private var statsText: String {
-        if model.mode == .discuss {
-            let exchanges = model.discussion.count / 2
-            guard exchanges > 0 else { return "Voice discussion" }
-            let noun = exchanges == 1 ? "turn" : "turns"
-            return "\(exchanges) \(noun)"
-        }
         let words = model.text.wordCount
         guard words > 0 else { return "0 words" }
         let noun = words == 1 ? "word" : "words"
@@ -351,13 +293,7 @@ struct ComposerView: View {
                 .buttonStyle(DockButtonStyle(theme: theme))
                 .help("Dismiss")
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(theme.border))
-            .shadow(color: .black.opacity(theme.isDark ? 0.35 : 0.1), radius: 16, y: 6)
-            .frame(maxWidth: 620)
+            .floatingCard(theme: theme, verticalPadding: 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
