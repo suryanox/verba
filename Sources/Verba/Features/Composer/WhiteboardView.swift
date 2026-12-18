@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// A plain, clean whiteboard diagram: title, summary, crisp connected step cards, and result.
 struct WhiteboardView: View {
     let content: DiagramContent
 
@@ -35,8 +34,6 @@ struct WhiteboardView: View {
         }
         .frame(width: size.width, height: layout.totalHeight, alignment: .topLeading)
     }
-
-    // MARK: - Surface & Header
 
     private func boardSurface(_ size: CGSize) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -73,8 +70,6 @@ struct WhiteboardView: View {
             .frame(width: title.width, height: 1)
             .position(x: title.midX, y: WhiteboardLayout.headerHeight - 14)
     }
-
-    // MARK: - Steps
 
     private func stepCard(_ index: Int) -> some View {
         let step = content.steps[index]
@@ -143,8 +138,6 @@ struct WhiteboardView: View {
         }
     }
 
-    // MARK: - Result
-
     private var resultCard: some View {
         let frame = layout.resultFrame
         let hasFindings = !content.findings.isEmpty
@@ -199,7 +192,6 @@ struct WhiteboardView: View {
     }
 }
 
-/// Inline whiteboard container embedded directly inside the document column.
 struct InlineWhiteboardCard: View {
     let content: DiagramContent
     let theme: ComposerTheme

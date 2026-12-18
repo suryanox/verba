@@ -14,8 +14,6 @@ Results:
 Diagram: Collect scans > Train model > Test on new scans
 """
 
-// MARK: - Parsing
-
 @Test("A well-formed reply is read into its sections")
 func lessonIsParsed() throws {
     let lesson = try #require(ArticleLesson.parse(structuredReply))
@@ -96,8 +94,6 @@ func unstructuredReplyIsRejected() {
     #expect(ArticleLesson.parse("") == nil)
 }
 
-// MARK: - Writing it out
-
 @Test("The document text follows the same three headings every time")
 func lessonIsFormatted() throws {
     let text = try #require(ArticleLesson.parse(structuredReply)).formatted()
@@ -120,8 +116,6 @@ func longDiagramIsStacked() {
 
     #expect(lesson.diagramText.contains("\n↓\n"))
 }
-
-// MARK: - End to end
 
 private struct LessonFetcher: ArticleFetching {
     func html(from url: URL) async throws -> String {

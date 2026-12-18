@@ -1,13 +1,11 @@
 import Foundation
 
-/// A verified web or article source consulted before answering in Discuss mode.
 struct ResearchSource: Codable, Equatable, Identifiable, Sendable {
     var id: String { url.absoluteString }
     let title: String
     let url: URL
 }
 
-/// One message in a Discuss mode conversation, either spoken by the user or answered by Verba.
 struct DiscussionTurn: Codable, Equatable, Identifiable, Sendable {
     enum Role: String, Codable, Equatable, Sendable {
         case user
@@ -19,7 +17,7 @@ struct DiscussionTurn: Codable, Equatable, Identifiable, Sendable {
     let text: String
     let date: Date
     let sources: [ResearchSource]
-    /// A short honesty note shown under a reply, like "No web sources found." Nil when there is nothing to flag.
+
     let note: String?
 
     init(

@@ -13,18 +13,20 @@ struct ComposerView: View {
         preferences.theme
     }
 
-    /// In focus mode the header and toolbar fade out while typing and return when the mouse moves.
+    private var isDiscussing: Bool {
+        model.isDiscussMode
+    }
+
     private var isChromeHidden: Bool {
-        guard preferences.focusMode, !chromeVisible, !showSettings, !showHistory else { return false }
+        guard !isDiscussing, preferences.focusMode, !chromeVisible, !showSettings, !showHistory else { return false }
         if case .error = model.phase {
             return false
         }
         return !model.isRecording && !model.isBusy
     }
 
-    /// How tall the controls floating at the bottom are right now, so the text cursor stays off them.
     private var bottomChromeHeight: CGFloat {
-        let controls: CGFloat = model.hasContent ? 148 : 88
+        let controls: CGFloat = !isDiscussing && model.hasContent ? 148 : 88
         var hasStatusCard = model.isPromptActive || model.isLinkActive || model.phase == .enhancing(.makeDiagram)
         if case .error = model.phase { hasStatusCard = true }
         return controls + (hasStatusCard ? 84 : 0)
@@ -44,7 +46,7 @@ struct ComposerView: View {
     var body: some View {
         ZStack {
             theme.background.ignoresSafeArea()
-            writingEditor
+            editor
 
             VStack(spacing: 0) {
                 header
@@ -70,6 +72,7 @@ struct ComposerView: View {
         .animation(.easeInOut(duration: 0.2), value: isChromeHidden)
         .animation(.snappy(duration: 0.25), value: model.phase)
         .animation(.snappy(duration: 0.25), value: model.hasContent)
+        .animation(.snappy(duration: 0.25), value: model.mode)
         .onChange(of: model.text) { _, _ in
             if preferences.focusMode {
                 chromeVisible = false
@@ -82,7 +85,17 @@ struct ComposerView: View {
         }
     }
 
-    // MARK: - Editor
+    private var editor: some View {
+        ZStack(alignment: .top) {
+            writingEditor
+                .opacity(isDiscussing ? 0 : 1)
+                .allowsHitTesting(!isDiscussing)
+
+            if isDiscussing {
+                DiscussView(model: model, preferences: preferences, bottomChromeHeight: bottomChromeHeight)
+            }
+        }
+    }
 
     private var writingEditor: some View {
         NativeTextEditor(
@@ -92,13 +105,13 @@ struct ComposerView: View {
             diagram: model.diagram,
             diagramRevision: model.diagramRevision,
             onDismissDiagram: { model.dismissDiagram() },
-            isDictating: model.isRecording,
+            isDictating: model.isRecording && !isDiscussing,
             onUserEdit: { model.exitMode() },
-            topChromeHeight: isChromeHidden ? 0 : 52,
+            topChromeHeight: isDiscussing ? 100_000 : (isChromeHidden ? 0 : 52),
             bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
         )
         .overlay {
-            if model.text.isEmpty, model.diagram == nil {
+            if model.text.isEmpty, model.diagram == nil, !isDiscussing {
                 EditorPlaceholder(
                     theme: theme,
                     fontSize: preferences.fontSize,
@@ -110,20 +123,15 @@ struct ComposerView: View {
         }
     }
 
-    // MARK: - Bottom controls
-
-    /// Always keeps one Ask button and an Explain link bar; text improvement tools appear once text is present.
     @ViewBuilder
     private var bottomControls: some View {
-        if model.hasContent {
+        if !isDiscussing, model.hasContent {
             ComposerDock(model: model, theme: theme)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
 
         AskAndExplainBar(model: model, theme: theme)
     }
-
-    // MARK: - Status cards
 
     @ViewBuilder
     private var promptCard: some View {
@@ -193,8 +201,6 @@ struct ComposerView: View {
         }
     }
 
-    // MARK: - Header
-
     private var header: some View {
         HStack(spacing: 10) {
             TextField("Untitled", text: $model.title)
@@ -211,14 +217,21 @@ struct ComposerView: View {
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
 
-            headerButton("History", icon: "clock.arrow.circlepath") { showHistory.toggle() }
-                .popover(isPresented: $showHistory, arrowEdge: .bottom) {
-                    ComposerHistoryView(model: model, theme: theme) { showHistory = false }
-                }
+            if isDiscussing, !model.discussion.isEmpty {
+                headerButton("New discussion", icon: "arrow.counterclockwise") { model.clearDiscussion() }
+                    .disabled(model.isBusy || model.isRecording)
+            }
+
+            if !isDiscussing {
+                headerButton("History", icon: "clock.arrow.circlepath") { showHistory.toggle() }
+                    .popover(isPresented: $showHistory, arrowEdge: .bottom) {
+                        ComposerHistoryView(model: model, theme: theme) { showHistory = false }
+                    }
+            }
 
             headerButton("Export as text  ⌘S", icon: "square.and.arrow.down") { model.exportDocument() }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(model.text.isEmpty)
+                .disabled(model.text.isEmpty || isDiscussing)
 
             headerButton("Appearance", icon: "textformat.size") { showSettings.toggle() }
                 .popover(isPresented: $showSettings, arrowEdge: .bottom) {
@@ -245,6 +258,12 @@ struct ComposerView: View {
     }
 
     private var statsText: String {
+        if isDiscussing {
+            let exchanges = model.discussion.filter { $0.role == .user }.count
+            guard exchanges > 0 else { return "Voice discussion" }
+            let noun = exchanges == 1 ? "turn" : "turns"
+            return "\(exchanges) \(noun)"
+        }
         let words = model.text.wordCount
         guard words > 0 else { return "0 words" }
         let noun = words == 1 ? "word" : "words"
@@ -258,8 +277,6 @@ struct ComposerView: View {
         .buttonStyle(DockButtonStyle(theme: theme))
         .help(help)
     }
-
-    // MARK: - Errors
 
     @ViewBuilder
     private var errorBanner: some View {

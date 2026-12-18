@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import Verba
 
-// MARK: - Fixtures
-
 private func articlePage(paragraphs: Int) -> String {
     let body = (1...paragraphs)
         .map { "<p>Paragraph \($0) explains how packets travel across the internet using routers.</p>" }
@@ -59,8 +57,6 @@ private func isolatedDefaults() throws -> UserDefaults {
     return defaults
 }
 
-// MARK: - Links
-
 @Test("Pasted links are cleaned up, and non-links are rejected")
 func linksAreParsed() {
     #expect(ArticleURL.parse("example.com/post")?.absoluteString == "https://example.com/post")
@@ -70,8 +66,6 @@ func linksAreParsed() {
     #expect(ArticleURL.parse("localhost") == nil)
     #expect(ArticleURL.parse("") == nil)
 }
-
-// MARK: - Extraction
 
 @Test("The extractor keeps the article and drops menus, scripts, and footers")
 func extractorKeepsTheArticle() {
@@ -92,8 +86,6 @@ func extractorDecodesEntities() {
 
     #expect(article.text == "Tom & Jerry's “show” is long enough to keep around here.")
 }
-
-// MARK: - Chunking
 
 @Test("Short text stays in one piece")
 func shortTextIsOneChunk() {
@@ -116,8 +108,6 @@ func hugeParagraphIsCut() {
 
     #expect(chunks.map(\.count) == [100, 100, 50])
 }
-
-// MARK: - Explaining
 
 @MainActor
 private func makeExplainer(page: String, assistant: RecordingAssistant) -> ArticleExplainer {
@@ -181,8 +171,6 @@ func teacherPromptRules() {
     #expect(teacher.contains("Some article"))
     #expect(notes.contains("at most 8 bullets"))
 }
-
-// MARK: - In the app
 
 @Test("Explaining a link adds the title, the link, and the lesson to the document")
 @MainActor

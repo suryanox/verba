@@ -41,8 +41,6 @@ private actor ServiceResearchFetcher: ResearchFetching {
     }
 }
 
-// MARK: - Prompts and parsing
-
 @Test("Discuss prompt enforces all 7 C's of English and research-first behavior")
 func discussPromptIncludesSevenCs() {
     let prompt = WritingPromptBuilder().prompt(for: .discuss, text: "Current Spoken Message:\nWhy is the sky blue?")
@@ -93,8 +91,6 @@ func fallbackSearchesOnlyKeywords() {
     )
     #expect(DiscussResearcher.keywords(from: "um uh the and") == nil)
 }
-
-// MARK: - The service
 
 @Test("DiscussService researches before answering and passes history, research, and spoken message")
 @MainActor

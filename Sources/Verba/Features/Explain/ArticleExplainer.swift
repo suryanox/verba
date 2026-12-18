@@ -3,25 +3,23 @@ import Foundation
 struct ArticleExplanation: Equatable {
     let title: String
     let url: URL
-    /// The model's raw reply.
+
     let text: String
-    /// The reply read into sections, or nil when the model didn't follow the format.
+
     let lesson: ArticleLesson?
 
-    /// What gets added to the document: the title, the link, then the lesson.
     var formatted: String {
         let heading = title.isEmpty ? (url.host ?? url.absoluteString) : title
         return "\(heading)\n\(url.absoluteString)\n\n\(lesson?.formatted() ?? text)"
     }
 
-    /// What the whiteboard draws, when the reply was structured enough to draw.
     var diagram: DiagramContent? {
         lesson.flatMap { DiagramContent(lesson: $0, fallbackTitle: title) }
     }
 }
 
 enum ArticleURL {
-    /// Turns what someone pasted into a web address, or nil when it isn't one.
+
     static func parse(_ input: String) -> URL? {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }
@@ -36,7 +34,6 @@ enum ArticleURL {
     }
 }
 
-/// Splits long text into pieces small enough for the on-device model, breaking on paragraphs when it can.
 enum ArticleChunker {
     static func chunks(from text: String, maxCharacters: Int) -> [String] {
         var chunks: [String] = []
@@ -70,10 +67,6 @@ enum ArticleChunker {
     }
 }
 
-/// Fetches an article and explains it like a teacher would.
-///
-/// Short articles go to the model in one go. Long ones are first boiled down part by part into notes,
-/// because the on-device model can only read a few thousand words at a time.
 @MainActor
 struct ArticleExplainer {
     static let chunkCharacters = 5_000

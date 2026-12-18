@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Popover listing saved snapshots of the document, newest first.
 struct ComposerHistoryView: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme

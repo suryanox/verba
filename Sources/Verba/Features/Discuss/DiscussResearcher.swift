@@ -23,7 +23,6 @@ protocol ResearchFetching: Sendable {
     func search(query: String) async throws -> [ResearchSnippet]
 }
 
-/// Searches Wikipedia and DuckDuckGo Instant Answer over HTTPS without requiring API keys.
 struct WebResearchFetcher: ResearchFetching {
     private static let timeout: TimeInterval = 7
     private static let userAgent = "Verba/1.0 (macOS Discuss Assistant)"
@@ -211,8 +210,6 @@ private struct DDGResponse: Decodable {
         case relatedTopics = "RelatedTopics"
     }
 
-    /// DuckDuckGo changes the type of some fields from query to query ("Answer" is sometimes an object),
-    /// so each field falls back to empty instead of failing the whole response.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         heading = (try? container.decode(String.self, forKey: .heading)) ?? ""
@@ -224,14 +221,12 @@ private struct DDGResponse: Decodable {
     }
 }
 
-/// Plans what to look up from the conversation context and gathers concise research before answering.
 @MainActor
 struct DiscussResearcher {
     let assistant: any WritingAssistant
     let articleFetcher: any ArticleFetching
     let researchFetcher: any ResearchFetching
 
-    /// A lookup that takes longer than this is abandoned, so a slow connection never leaves "Researching…" hanging.
     nonisolated private static let searchTimeout: Double = 8
 
     func research(
@@ -241,9 +236,14 @@ struct DiscussResearcher {
     ) async throws -> ResearchBrief {
         var snippets = await fetchMentionedURLs(in: message, progress: progress)
 
-        let planInput = DiscussContextFormatter.planningInput(message: message, history: history)
-        let rawPlan = try await assistant.transform(planInput, using: .planResearch)
-        let query = Self.parseSearchQuery(from: rawPlan, fallbackMessage: message)
+        let query: String?
+        if !snippets.isEmpty, Self.hasOnlyURLs(in: message) {
+            query = nil
+        } else {
+            let planInput = DiscussContextFormatter.planningInput(message: message, history: history)
+            let rawPlan = try await assistant.transform(planInput, using: .planResearch)
+            query = Self.parseSearchQuery(from: rawPlan, fallbackMessage: message)
+        }
 
         if let query {
             progress("Researching “\(query)”…")
@@ -254,7 +254,6 @@ struct DiscussResearcher {
         return ResearchBrief(query: query, snippets: Array(unique))
     }
 
-    /// Races the lookup against a timer. Failures and timeouts both come back as "nothing found".
     private func search(_ query: String) async -> [ResearchSnippet] {
         let fetcher = researchFetcher
         return await withTaskGroup(of: [ResearchSnippet]?.self) { group in
@@ -286,8 +285,7 @@ struct DiscussResearcher {
                 .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
             return query.isEmpty ? nil : String(query.prefix(80))
         }
-        // The planner didn't follow the format. Fall back to the topic words in what was said, never the whole
-        // sentence, so as little of the conversation as possible is sent to a search engine.
+
         return keywords(from: fallbackMessage)
     }
 
@@ -299,7 +297,6 @@ struct DiscussResearcher {
         "say", "said", "have", "has", "had", "been", "being", "its", "into", "over", "really", "actually"
     ]
 
-    /// Up to six distinct topic words from a spoken message, in order, or nil when nothing useful is left.
     nonisolated static func keywords(from message: String) -> String? {
         var seen = Set<String>()
         let words = message.lowercased()
@@ -321,9 +318,25 @@ struct DiscussResearcher {
             let body = article.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
             let title = article.title.isEmpty ? (url.host ?? url.absoluteString) : article.title
-            results.append(ResearchSnippet(title: title, url: url, summary: String(body.prefix(1_000))))
+            results.append(ResearchSnippet(title: title, url: url, summary: String(body.prefix(1_800))))
         }
         return results
+    }
+
+    nonisolated static func hasOnlyURLs(in text: String) -> Bool {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
+            return false
+        }
+        let nsText = text as NSString
+        let matches = detector.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+        guard !matches.isEmpty else { return false }
+        var remaining = text
+        for match in matches.reversed() {
+            if let range = Range(match.range, in: remaining) {
+                remaining.removeSubrange(range)
+            }
+        }
+        return remaining.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     nonisolated static func extractURLs(from text: String) -> [URL] {

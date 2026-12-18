@@ -57,7 +57,6 @@ func dictatedPromptIsAnswered() async throws {
         try? await Task.sleep(for: .milliseconds(10))
     }
 
-    // While speaking, the words go to the prompt card and the document is untouched.
     #expect(model.promptText == "write a haiku")
     #expect(model.text == "Existing")
 
@@ -89,13 +88,13 @@ func cancelledPromptIsDiscarded() async throws {
     #expect(!model.isBusy)
 }
 
-@Test("toggleAsk starts a voice prompt from normal mode and inserts the answer")
+@Test("toggleVoice starts a voice prompt from normal mode and inserts the answer")
 @MainActor
-func toggleAskWorksFromNormalMode() async throws {
+func toggleVoiceWorksFromNormalMode() async throws {
     let model = try makePromptModel()
     #expect(model.mode == .normal)
 
-    model.toggleAsk()
+    model.toggleVoice()
     #expect(model.isRecording)
     #expect(model.mode == .prompt)
 
@@ -103,7 +102,7 @@ func toggleAskWorksFromNormalMode() async throws {
         try? await Task.sleep(for: .milliseconds(10))
     }
 
-    model.toggleAsk()
+    model.toggleVoice()
     for _ in 0..<100 where model.isBusy {
         try? await Task.sleep(for: .milliseconds(10))
     }

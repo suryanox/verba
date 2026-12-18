@@ -17,8 +17,6 @@ Headline: Found 94% of tumors
 Diagram: Collect scans > Train model > Test on new scans
 """
 
-// MARK: - Content
-
 @Test("The whiteboard gets a title, a one-line summary, captioned steps, and the result")
 func contentIsBuiltFromTheLesson() throws {
     let lesson = try #require(ArticleLesson.parse(fullReply))
@@ -77,8 +75,6 @@ func shortenCutsAtWords() {
     #expect(DiagramContent.shorten("one two three four five", to: 12) == "one two…")
     #expect(DiagramContent.shorten("short", to: 12) == "short")
 }
-
-// MARK: - Layout
 
 @Test("Four steps fit on one row, and more wrap onto two")
 func stepsWrapAfterFour() {

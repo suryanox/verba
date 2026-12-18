@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The primary bottom bar: one Ask button and a link field to explain any article inline.
 struct AskAndExplainBar: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme
 
     @State private var link = ""
+    @State private var submittedLink = false
 
     private var trimmedLink: String {
         link.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -15,68 +15,102 @@ struct AskAndExplainBar: View {
         ArticleURL.parse(link) != nil
     }
 
-    private var canExplain: Bool {
+    private var canSubmitLink: Bool {
         !trimmedLink.isEmpty && !model.isBusy && !model.isRecording
     }
 
     var body: some View {
         DockGroup(theme: theme) {
+            discussToggle
+
+            DockDivider(theme: theme)
+
             DictationButton(model: model, theme: theme, showTitle: true)
 
             DockDivider(theme: theme)
 
-            HStack(spacing: 8) {
-                Image(systemName: "link")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(theme.muted)
-                    .padding(.leading, 4)
-
-                TextField("Paste a link to explain…", text: $link)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(theme.text)
-                    .disabled(model.isBusy || model.isRecording)
-                    .onSubmit(submit)
-
-                if !link.isEmpty, !model.isBusy {
-                    Button {
-                        link = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(theme.muted.opacity(0.7))
-                            .frame(width: 20, height: 20)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Clear link")
-                }
-
-                Button(action: submit) {
-                    Text("Explain")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .background(
-                            Capsule().fill(hasValidLink && canExplain ? theme.accent : theme.muted.opacity(0.35))
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(!canExplain)
-                .help("Explain this article in place  Return")
-            }
-            .frame(minWidth: 260, maxWidth: 380)
-            .padding(.trailing, 2)
+            linkField
         }
-        .onChange(of: model.isLinkActive) { wasActive, isActive in
-            if wasActive, !isActive, model.phase == .ready {
+        .onChange(of: model.isBusy) { _, isBusy in
+            guard !isBusy, submittedLink else { return }
+            if model.phase == .ready {
                 link = ""
             }
+            submittedLink = false
         }
     }
 
+    private var discussToggle: some View {
+        Button {
+            model.mode = model.isDiscussMode ? .normal : .discuss
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: model.isDiscussMode ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(model.isDiscussMode ? theme.accent : theme.muted)
+                Text("Discuss")
+                    .font(.system(size: 12.5, weight: .medium))
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 34)
+        }
+        .buttonStyle(DockButtonStyle(theme: theme))
+        .keyboardShortcut("d", modifiers: .command)
+        .disabled(model.isBusy || model.isRecording)
+        .help("Voice & link discussion with conversation history  ⌘D")
+    }
+
+    private var linkField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "link")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(theme.muted)
+                .padding(.leading, 4)
+
+            TextField(
+                model.isDiscussMode ? "Paste a link to discuss…" : "Paste a link to explain…",
+                text: $link
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .foregroundStyle(theme.text)
+            .disabled(model.isBusy || model.isRecording)
+            .onSubmit(submit)
+
+            if !link.isEmpty, !model.isBusy {
+                Button {
+                    link = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(theme.muted.opacity(0.7))
+                        .frame(width: 20, height: 20)
+                }
+                .buttonStyle(.plain)
+                .help("Clear link")
+            }
+
+            Button(action: submit) {
+                Text(model.isDiscussMode ? "Send" : "Explain")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(
+                        Capsule().fill(hasValidLink && canSubmitLink ? theme.accent : theme.muted.opacity(0.35))
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSubmitLink)
+            .help(model.isDiscussMode ? "Send link to Discuss  Return" : "Explain this article in place  Return")
+        }
+        .frame(minWidth: 220, maxWidth: 340)
+        .padding(.trailing, 2)
+    }
+
     private func submit() {
-        guard canExplain else { return }
-        model.explainLink(link)
+        guard canSubmitLink else { return }
+        submittedLink = true
+        model.submitLink(link)
     }
 }

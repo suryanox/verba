@@ -1,39 +1,26 @@
 import SwiftUI
 
-/// A rounded capsule holding one group of related controls.
 struct DockGroup<Content: View>: View {
     let theme: ComposerTheme
-    let caption: String?
     let content: Content
 
-    init(theme: ComposerTheme, caption: String? = nil, @ViewBuilder content: () -> Content) {
+    init(theme: ComposerTheme, @ViewBuilder content: () -> Content) {
         self.theme = theme
-        self.caption = caption
         self.content = content()
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 2) {
-                content
-            }
-            .padding(.horizontal, 6)
-            .frame(height: 52)
-            .background(theme.surface, in: Capsule())
-            .overlay(Capsule().stroke(theme.border))
-            .shadow(color: .black.opacity(theme.isDark ? 0.4 : 0.1), radius: 20, y: 8)
-
-            if let caption {
-                Text(caption.uppercased())
-                    .font(.system(size: 9, weight: .semibold))
-                    .tracking(1)
-                    .foregroundStyle(theme.muted.opacity(0.85))
-            }
+        HStack(spacing: 2) {
+            content
         }
+        .padding(.horizontal, 6)
+        .frame(height: 52)
+        .background(theme.surface, in: Capsule())
+        .overlay(Capsule().stroke(theme.border))
+        .shadow(color: .black.opacity(theme.isDark ? 0.4 : 0.1), radius: 20, y: 8)
     }
 }
 
-/// A thin vertical rule between clusters of controls inside one dock capsule.
 struct DockDivider: View {
     let theme: ComposerTheme
 
@@ -45,7 +32,6 @@ struct DockDivider: View {
     }
 }
 
-/// Writing tools shown only once the textbox has text: improve, diagram, undo/redo, copy, and clear.
 struct ComposerDock: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme
@@ -64,8 +50,6 @@ struct ComposerDock: View {
             management
         }
     }
-
-    // MARK: - Improve
 
     private var isWritingToolDisabled: Bool {
         !model.hasContent || model.isBusy || model.isRecording
@@ -146,8 +130,6 @@ struct ComposerDock: View {
         return false
     }
 
-    // MARK: - Manage
-
     @ViewBuilder
     private var management: some View {
         iconButton("Undo  ⌘Z", icon: "arrow.uturn.backward") { NativeTextEditorActions.undo() }
@@ -171,7 +153,6 @@ struct ComposerDock: View {
     }
 }
 
-/// Primary voice button for Ask AI, plus an inline cancel button when listening.
 struct DictationButton: View {
     @ObservedObject var model: ComposerViewModel
     let theme: ComposerTheme
@@ -179,7 +160,7 @@ struct DictationButton: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button(action: model.toggleAsk) {
+            Button(action: model.toggleVoice) {
                 HStack(spacing: 8) {
                     if case let .recording(startedAt) = model.phase {
                         WaveformView(color: .white)
@@ -187,10 +168,10 @@ struct DictationButton: View {
                         Text("Send")
                             .font(.system(size: 12.5, weight: .semibold))
                     } else {
-                        Image(systemName: "sparkles")
+                        Image(systemName: idleIcon)
                             .font(.system(size: 13.5, weight: .semibold))
                         if showTitle {
-                            Text("Ask")
+                            Text(idleLabel)
                                 .font(.system(size: 12.5, weight: .semibold))
                         }
                     }
@@ -210,7 +191,7 @@ struct DictationButton: View {
             .buttonStyle(.plain)
             .keyboardShortcut(.space, modifiers: .option)
             .disabled(model.isBusy)
-            .help(model.isRecording ? "Send prompt  ⌥Space" : "Ask AI by voice  ⌥Space")
+            .help(helpText)
 
             if model.isRecording {
                 Button { model.cancelPrompt() } label: {
@@ -221,6 +202,22 @@ struct DictationButton: View {
                 .help("Cancel  Esc")
             }
         }
+    }
+
+    private var idleIcon: String {
+        model.isDiscussMode ? "waveform" : "sparkles"
+    }
+
+    private var idleLabel: String {
+        guard model.isDiscussMode else { return "Ask" }
+        return model.discussion.isEmpty ? "Speak" : "Follow up"
+    }
+
+    private var helpText: String {
+        if model.isRecording {
+            return model.isDiscussMode ? "Send voice message  ⌥Space" : "Send prompt  ⌥Space"
+        }
+        return model.isDiscussMode ? "Speak in Discuss mode  ⌥Space" : "Ask AI by voice  ⌥Space"
     }
 
     private func timer(since startedAt: Date) -> some View {

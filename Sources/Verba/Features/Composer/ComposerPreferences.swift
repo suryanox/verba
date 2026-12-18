@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Theme
-
 enum ComposerTheme: String, CaseIterable, Identifiable {
     case midnight
     case graphite
@@ -79,8 +77,6 @@ enum ComposerTheme: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Typeface and column
-
 enum ComposerFont: String, CaseIterable, Identifiable {
     case serif
     case sans
@@ -144,8 +140,6 @@ enum ComposerColumn: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Preferences
-
 @MainActor
 final class ComposerPreferences: ObservableObject {
     static let defaultFontSize = 19.0
@@ -207,8 +201,6 @@ final class ComposerPreferences: ObservableObject {
         static let focusMode = "verba.focusMode"
     }
 }
-
-// MARK: - Shared colors
 
 extension Color {
     static let composerRecording = Color(red: 0.90, green: 0.28, blue: 0.30)

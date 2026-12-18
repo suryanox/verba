@@ -5,8 +5,6 @@ struct ExtractedArticle: Equatable {
     let text: String
 }
 
-/// Pulls the readable article out of a web page: the title plus headings, paragraphs, and list items.
-/// It is deliberately simple. Pages that build their text with JavaScript will come back nearly empty.
 struct ArticleExtractor {
     private static let noiseTags = [
         "script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "iframe", "template"
@@ -24,8 +22,6 @@ struct ArticleExtractor {
         return ExtractedArticle(title: title(in: html), text: readableText(in: region))
     }
 
-    // MARK: - Steps
-
     private func removeNoise(from html: String) -> String {
         var result = replace("<!--.*?-->", in: html)
         for tag in Self.noiseTags {
@@ -34,7 +30,6 @@ struct ArticleExtractor {
         return result
     }
 
-    /// Prefers the biggest <article> or <main> block, since that is where the story usually lives.
     private func mainRegion(of html: String) -> String {
         for tag in ["article", "main"] {
             let blocks = captures("<\(tag)\\b[^>]*>(.*?)</\(tag)>", in: html)
@@ -79,8 +74,6 @@ struct ArticleExtractor {
         return lines.joined(separator: "\n\n")
     }
 
-    // MARK: - Text cleanup
-
     private func cleanInline(_ html: String) -> String {
         var text = replace("<br\\s*/?>", with: " ", in: html)
         text = replace("<[^>]+>", in: text)
@@ -104,7 +97,6 @@ struct ArticleExtractor {
         var result = text
         let matches = regex.matches(in: text, range: NSRange(location: 0, length: source.length))
 
-        // Work backwards so earlier ranges stay valid while we replace.
         for match in matches.reversed() {
             let isHex = !source.substring(with: match.range(at: 1)).isEmpty
             let digits = source.substring(with: match.range(at: 2))
@@ -116,8 +108,6 @@ struct ArticleExtractor {
         return result
     }
 
-    // MARK: - Regex helpers
-
     private func makeRegex(_ pattern: String) -> NSRegularExpression? {
         try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
     }
@@ -128,7 +118,6 @@ struct ArticleExtractor {
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
 
-    /// Every match, as the list of its capture groups.
     private func captureGroups(_ pattern: String, in text: String) -> [[String]] {
         guard let regex = makeRegex(pattern) else { return [] }
         let source = text as NSString
@@ -142,7 +131,6 @@ struct ArticleExtractor {
         }
     }
 
-    /// The first capture group of every match.
     private func captures(_ pattern: String, in text: String) -> [String] {
         captureGroups(pattern, in: text).compactMap(\.first)
     }

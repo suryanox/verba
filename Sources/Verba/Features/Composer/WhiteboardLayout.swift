@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The marker colors used on the whiteboard.
 enum Marker {
     static let blue = Color(red: 0.12, green: 0.38, blue: 0.80)
     static let red = Color(red: 0.84, green: 0.25, blue: 0.22)
@@ -21,8 +20,6 @@ enum Marker {
     }
 }
 
-/// Where everything sits on the board, in board points (before it is scaled to fit the window).
-/// From top to bottom: title and summary, the steps (up to four per row), then the result.
 struct WhiteboardLayout {
     static let width: CGFloat = 860
     static let margin: CGFloat = 32
@@ -62,7 +59,6 @@ struct WhiteboardLayout {
         self.init(stepCount: content.steps.count, hasResult: content.hasResult)
     }
 
-    /// The board plus the marker tray underneath it.
     var totalHeight: CGFloat {
         boardSize.height + Self.trayHeight
     }
@@ -93,7 +89,6 @@ struct WhiteboardLayout {
         index / perRow
     }
 
-    /// Each row is centered, so a short last row sits in the middle instead of hugging the left edge.
     func cardFrame(_ index: Int) -> CGRect {
         let rowIndex = row(of: index)
         let inRow = min(perRow, stepCount - rowIndex * perRow)
@@ -108,7 +103,6 @@ struct WhiteboardLayout {
         )
     }
 
-    /// Center point along the connector from step `index` to `index + 1`, used for edge labels.
     func edgeMidpoint(from index: Int) -> CGPoint {
         let from = cardFrame(index)
         let target = cardFrame(index + 1)

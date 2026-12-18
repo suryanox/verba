@@ -1,6 +1,5 @@
 import Foundation
 
-/// Saves the draft, its title, the version history, and the Discuss transcript in UserDefaults.
 struct ComposerStore {
     static let historyLimit = 40
     static let discussionLimit = 40
@@ -35,7 +34,6 @@ struct ComposerStore {
         return (try? JSONDecoder().decode([DiscussionTurn].self, from: data)) ?? []
     }
 
-    /// Web research is on unless the person has turned it off.
     func loadWebResearch() -> Bool {
         defaults.object(forKey: Self.webResearchKey) as? Bool ?? true
     }

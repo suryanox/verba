@@ -38,21 +38,19 @@ enum DiagramStepKind: String, Equatable, Sendable {
     }
 }
 
-/// A strict, structured lesson: what it is about, how it was done, what came out of it,
-/// and a few short step names that can be drawn as a flow diagram.
 struct ArticleLesson: Equatable {
     let about: String
     let how: [String]
     let results: [String]
-    /// Short step names in order. Empty when there is nothing worth drawing.
+
     let diagram: [String]
-    /// Optional outgoing arrow labels between consecutive `diagram` steps.
+
     var diagramEdges: [String] = []
-    /// Optional semantic node kinds matching `diagram` steps.
+
     var diagramKinds: [DiagramStepKind] = []
-    /// Three to six words naming the subject. Empty when the model gave none.
+
     var title = ""
-    /// The single most important result. Empty when the model gave none.
+
     var headline = ""
 
     private static let notStated = "Not stated."
@@ -70,10 +68,6 @@ struct ArticleLesson: Equatable {
         case diagram
     }
 
-    // MARK: - Parsing
-
-    /// Reads the labeled reply from the model. Returns nil when it didn't follow the format,
-    /// so the caller can fall back to showing the reply as plain text.
     static func parse(_ text: String) -> ArticleLesson? {
         var sections: [Section: [String]] = [:]
         var current: Section?
@@ -127,7 +121,6 @@ struct ArticleLesson: Equatable {
         return nil
     }
 
-    /// Removes markdown the model sometimes adds, like **bold** and # headings.
     private static func clean(_ line: String) -> String {
         let plain = line.replacingOccurrences(of: "**", with: "")
         let trimmed = plain.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -150,16 +143,12 @@ struct ArticleLesson: Equatable {
         lines.map(stripBullet).filter { !$0.isEmpty && !isNotStated($0) }
     }
 
-    // MARK: - Diagram steps
-
     private struct ParsedDiagram {
         let nodes: [String]
         let edges: [String]
         let kinds: [DiagramStepKind]
     }
 
-    /// Uses the model's own "Diagram:" line when it gave one (including optional `[Tag]` roles and `-[edge]->` labels).
-    /// Otherwise it shortens the How steps.
     private static func parseDiagram(from lines: [String], fallback: [String]) -> ParsedDiagram {
         let joined = lines.joined(separator: " > ")
         let split = splitDiagramChain(joined)
@@ -254,9 +243,6 @@ struct ArticleLesson: Equatable {
         capLabel(text.split(separator: " ").prefix(4).joined(separator: " "))
     }
 
-    // MARK: - Writing it out
-
-    /// The plain-text version that goes into the document.
     func formatted() -> String {
         var lines = ["What it's about", about, "", "How they did it"]
         lines += how.isEmpty ? [Self.notStated] : how.enumerated().map { "\($0.offset + 1). \($0.element)" }
@@ -268,7 +254,6 @@ struct ArticleLesson: Equatable {
         return lines.joined(separator: "\n")
     }
 
-    /// A text diagram that survives any font: one line when it fits, otherwise stacked with arrows.
     var diagramText: String {
         let hasEdges = diagramEdges.contains { !$0.isEmpty }
         guard !hasEdges else {

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Scrollable voice-to-text conversation view for Discuss mode.
 struct DiscussView: View {
     @ObservedObject var model: ComposerViewModel
     @ObservedObject var preferences: ComposerPreferences
@@ -26,6 +25,15 @@ struct DiscussView: View {
                     } else {
                         ForEach(model.discussion) { turn in
                             turnView(turn)
+                        }
+
+                        if let diagram = model.diagram {
+                            InlineWhiteboardCard(
+                                content: diagram,
+                                theme: theme,
+                                width: min(preferences.column.width, 640),
+                                onDismiss: { model.dismissDiagram() }
+                            )
                         }
 
                         if model.phase == .enhancing(.discuss) {
@@ -59,6 +67,9 @@ struct DiscussView: View {
             .onChange(of: model.isRecording) { _, _ in
                 scrollToBottom(proxy)
             }
+            .onChange(of: model.diagramRevision) { _, _ in
+                scrollToBottom(proxy)
+            }
         }
     }
 
@@ -67,8 +78,6 @@ struct DiscussView: View {
             proxy.scrollTo("discuss-bottom", anchor: .bottom)
         }
     }
-
-    // MARK: - Empty state
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -85,9 +94,9 @@ struct DiscussView: View {
                 .lineSpacing(4)
 
             HStack(spacing: 8) {
-                badge("Voice-only input", icon: "waveform")
+                badge("Voice & link input", icon: "waveform")
                 badge("Researches first", icon: "magnifyingglass")
-                badge("7 C's of English", icon: "checkmark.seal")
+                badge("Full history", icon: "bubble.left.and.bubble.right")
             }
             .padding(.top, 4)
         }
@@ -108,8 +117,6 @@ struct DiscussView: View {
         .overlay(Capsule().stroke(theme.border))
     }
 
-    // MARK: - Turns
-
     @ViewBuilder
     private func turnView(_ turn: DiscussionTurn) -> some View {
         switch turn.role {
@@ -121,10 +128,11 @@ struct DiscussView: View {
     }
 
     private func userBubble(_ text: String) -> some View {
-        HStack {
+        let isLink = !text.contains(where: \.isWhitespace) && ArticleURL.parse(text) != nil
+        return HStack {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 5) {
-                Label("YOU", systemImage: "mic.fill")
+                Label("YOU", systemImage: isLink ? "link" : "mic.fill")
                     .font(.system(size: 9.5, weight: .semibold))
                     .tracking(1)
                     .foregroundStyle(theme.muted)
@@ -258,8 +266,6 @@ struct DiscussView: View {
         .help(source.url.absoluteString)
     }
 
-    // MARK: - Live states
-
     private var listeningCard: some View {
         HStack(alignment: .top, spacing: 12) {
             WaveformView(color: theme.accent)
@@ -284,7 +290,6 @@ struct DiscussView: View {
         .overlay(cardShape.stroke(theme.accent.opacity(0.35)))
     }
 
-    /// Shown when the last message got no answer, so a failed question is never lost.
     private var retryRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.clockwise")

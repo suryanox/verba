@@ -8,7 +8,6 @@ enum ComposerPhase: Equatable {
     case error(String)
 }
 
-/// A saved snapshot of the document that can be restored from the History popover.
 struct DocumentVersion: Identifiable, Codable, Equatable {
     let id: UUID
     let date: Date
@@ -30,31 +29,31 @@ final class ComposerViewModel: ObservableObject {
 
     @Published private(set) var phase: ComposerPhase = .ready
     @Published private(set) var hasCopied = false
-    /// Newest first.
+
     @Published var history: [DocumentVersion] = []
-    /// Which kind of work the person is doing. The bottom controls change to match.
+
     @Published var mode: ComposerMode = .normal
-    /// The prompt being dictated, or answered, in prompt mode.
+
     @Published private(set) var promptText = ""
-    /// What the link explainer is doing right now, like "Reading the page…".
-    @Published private(set) var linkStatus = ""
-    /// What the whiteboard shows after explaining a link. Nil when there is nothing to draw.
+
+    @Published var linkStatus = ""
+
     @Published var diagram: DiagramContent?
-    /// Incremented whenever a new diagram is generated so the sheet opens even if content matches.
+
     @Published private(set) var diagramRevision = 0
-    /// True when the current error is about speech permissions, so the banner can offer to open Settings.
+
     @Published private(set) var errorOpensSettings = false
-    /// Conversation turns in Discuss mode, oldest first.
+
     @Published var discussion: [DiscussionTurn] = []
-    /// Live speech text being captured in Discuss mode before sending.
+
     @Published var discussDraftText = ""
-    /// When on, Discuss mode may look things up on Wikipedia and DuckDuckGo. Turn it off to stay fully offline.
+
     @Published var webResearchEnabled = true {
         didSet { store.saveWebResearch(webResearchEnabled) }
     }
-    /// Live status shown while Discuss mode researches and synthesizes a reply.
+
     @Published var discussStatus = ""
-    /// When true and the draft is non-empty, Discuss mode shares the draft as context.
+
     @Published var includeDraftInDiscussion = false
 
     private let liveSpeech: LiveSpeechSession
@@ -85,8 +84,6 @@ final class ComposerViewModel: ObservableObject {
         discussion = store.loadDiscussion()
         webResearchEnabled = store.loadWebResearch()
     }
-
-    // MARK: - State
 
     var isRecording: Bool {
         if case .recording = phase {
@@ -122,25 +119,15 @@ final class ComposerViewModel: ObservableObject {
         mode == .discuss
     }
 
-    var isDiscussActive: Bool {
-        (isDiscussMode && isRecording) || phase == .enhancing(.discuss)
-    }
-
-    /// In prompt mode, dictation is sent to the on-device AI as an instruction instead of being typed in.
     var isPromptMode: Bool {
         get { mode == .prompt }
         set { mode = newValue ? .prompt : .normal }
     }
 
-    // MARK: - Modes
-
-    /// Brings back the full toolbar, unless the microphone or the AI is busy.
     func exitMode() {
         guard mode != .normal, !isBusy, !isRecording else { return }
         mode = .normal
     }
-
-    // MARK: - Dictation
 
     func toggleRecording() {
         if isRecording {
@@ -150,12 +137,13 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    /// Starts or sends a voice Ask AI prompt directly from the primary Ask button.
-    func toggleAsk() {
+    func toggleVoice() {
         if isRecording {
             stopRecording()
         } else if !isBusy {
-            mode = .prompt
+            if mode != .discuss {
+                mode = .prompt
+            }
             startRecording()
         }
     }
@@ -194,7 +182,6 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    /// Routes live speech to the active mode's surface or into the document.
     private func receive(_ partialText: String, for capturedMode: ComposerMode) {
         switch capturedMode {
         case .prompt:
@@ -225,7 +212,6 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    /// Stops listening without sending anything to the AI.
     func cancelPrompt() {
         guard isRecording else { return }
 
@@ -235,8 +221,6 @@ final class ComposerViewModel: ObservableObject {
         discussDraftText = ""
         phase = .ready
     }
-
-    // MARK: - Writing tools
 
     func apply(_ action: WritingAction) {
         guard hasContent, !isBusy, !isRecording else { return }
@@ -255,7 +239,6 @@ final class ComposerViewModel: ObservableObject {
         }
     }
 
-    /// Sends a dictated prompt to the AI and appends its answer below the existing text.
     private func sendPrompt(_ prompt: String) {
         guard !prompt.isEmpty else {
             promptText = ""
@@ -275,39 +258,6 @@ final class ComposerViewModel: ObservableObject {
                 promptText = ""
                 fail(error)
             }
-        }
-    }
-
-    /// Reads an article and adds a plain-language explanation of it below the existing text.
-    func explainLink(_ input: String) {
-        guard !isBusy, !isRecording else { return }
-        guard let url = ArticleURL.parse(input) else {
-            fail(ArticleError.invalidURL)
-            return
-        }
-        saveVersion("Before link explanation")
-        phase = .enhancing(.explainArticle)
-        Task { [weak self] in
-            guard let self else { return }
-            let explainer = ArticleExplainer(fetcher: articleFetcher, assistant: writingAssistant)
-            do {
-                let result = try await explainer.explain(url) { [weak self] status in
-                    self?.linkStatus = status
-                }
-                append(result.formatted)
-                if let built = result.diagram {
-                    diagram = built
-                    diagramRevision += 1
-                } else {
-                    diagram = nil
-                }
-                phase = .ready
-                mode = .normal
-                saveVersion("Link explanation")
-            } catch {
-                fail(error)
-            }
-            linkStatus = ""
         }
     }
 
@@ -334,8 +284,6 @@ final class ComposerViewModel: ObservableObject {
         phase = .ready
     }
 
-    // MARK: - Document
-
     func copyText() {
         guard !text.isEmpty else { return }
         NSPasteboard.general.clearContents()
@@ -359,9 +307,6 @@ final class ComposerViewModel: ObservableObject {
         hasCopied = false
     }
 
-    // MARK: - Persistence
-
-    /// Writes the draft and a final snapshot immediately. Call this before the app quits.
     func flushDraft() {
         draftTask?.cancel()
         snapshotTask?.cancel()
@@ -377,7 +322,6 @@ final class ComposerViewModel: ObservableObject {
             store.saveDraft(text: text, title: title)
         }
 
-        // After a pause in typing, keep a snapshot so there is always something to go back to.
         snapshotTask?.cancel()
         snapshotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))

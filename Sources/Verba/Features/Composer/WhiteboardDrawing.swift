@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Crisp vector connectors drawn on the plain whiteboard. Cards, labels, and icons are drawn in WhiteboardView.
 extension WhiteboardView {
     func connectors(_ size: CGSize) -> some View {
         Canvas { context, _ in

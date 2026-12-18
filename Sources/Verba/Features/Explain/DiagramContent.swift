@@ -2,31 +2,29 @@ import Foundation
 
 struct DiagramStep: Equatable {
     let name: String
-    /// One short line saying what happens in this step.
+
     let caption: String
-    /// An SF Symbol name picked from the step's words.
+
     let icon: String
-    /// Semantic role used for shape/color coding and Mermaid export.
+
     var kind: DiagramStepKind = .process
-    /// Optional label on the outgoing arrow to the next step.
+
     var edgeLabel = ""
 }
 
-/// Everything the whiteboard draws: what it is, how it works step by step, and what came out of it.
 struct DiagramContent: Equatable {
     let title: String
     let summary: String
     let steps: [DiagramStep]
-    /// The most important result. May be empty.
+
     let headline: String
-    /// Supporting results, shown with check marks. May be empty.
+
     let findings: [String]
 
     var hasResult: Bool {
         !headline.isEmpty || !findings.isEmpty
     }
 
-    /// Returns nil when there are fewer than two steps, since a single box isn't a diagram.
     init?(lesson: ArticleLesson, fallbackTitle: String) {
         guard lesson.diagram.count >= 2 else { return nil }
 
@@ -60,9 +58,6 @@ struct DiagramContent: Equatable {
         }
     }
 
-    // MARK: - Text helpers
-
-    /// Drops a site name like " | Example" from a page title.
     static func cleanTitle(_ title: String) -> String {
         var result = title
         for separator in [" | ", " - ", " – ", " — "] {
@@ -79,7 +74,6 @@ struct DiagramContent: Equatable {
         return String(text[..<range.lowerBound])
     }
 
-    /// Cuts at a word boundary and adds an ellipsis when the text is too long.
     static func shorten(_ text: String, to limit: Int) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count > limit else { return trimmed }
@@ -89,7 +83,6 @@ struct DiagramContent: Equatable {
         return atWord.trimmingCharacters(in: CharacterSet(charactersIn: " ,;:.")) + "…"
     }
 
-    /// Exports the diagram as a Mermaid flowchart developers can paste into PRs, docs, or Notion.
     var mermaid: String {
         let direction = steps.count <= 4 ? "LR" : "TD"
         var lines = ["flowchart \(direction)"]
@@ -127,12 +120,11 @@ struct DiagramContent: Equatable {
     }
 }
 
-/// Picks a simple picture for a step from the words in it.
 enum DiagramIcon {
     private static let fallback = "lightbulb"
 
     private static let table: [(words: [String], symbol: String)] = [
-        // Specific developer & systems symbols first so compound words match accurately.
+
         (["database", "sql", "postgres", "sqlite", "redis", "cache", "table", "store"], "cylinder.split.1x2"),
         (["api", "endpoint", "http", "rest", "graphql", "webhook", "rpc", "gateway"], "arrow.left.arrow.right"),
         (["queue", "kafka", "stream", "event", "pubsub", "broker", "worker"], "tray.full"),

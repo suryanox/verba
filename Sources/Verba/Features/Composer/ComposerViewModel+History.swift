@@ -1,9 +1,7 @@
 import Foundation
 
 extension ComposerViewModel {
-    // MARK: - History
 
-    /// Stores a snapshot unless it is empty or identical to the newest one.
     func saveVersion(_ label: String) {
         guard hasContent, history.first?.text != text else { return }
         let version = DocumentVersion(id: UUID(), date: .now, label: label, text: text)
@@ -30,7 +28,45 @@ extension ComposerViewModel {
         store.saveHistory(history)
     }
 
-    // MARK: - Export and settings
+    func submitLink(_ input: String) {
+        if isDiscussMode {
+            discussLink(input)
+        } else {
+            explainLink(input)
+        }
+    }
+
+    func explainLink(_ input: String) {
+        guard !isBusy, !isRecording else { return }
+        guard let url = ArticleURL.parse(input) else {
+            fail(ArticleError.invalidURL)
+            return
+        }
+        saveVersion("Before link explanation")
+        setPhase(.enhancing(.explainArticle))
+        Task { [weak self] in
+            guard let self else { return }
+            let explainer = ArticleExplainer(fetcher: articleFetcher, assistant: writingAssistant)
+            do {
+                let result = try await explainer.explain(url) { [weak self] status in
+                    self?.linkStatus = status
+                }
+                append(result.formatted)
+                if let built = result.diagram {
+                    diagram = built
+                    bumpDiagramRevision()
+                } else {
+                    diagram = nil
+                }
+                setPhase(.ready)
+                mode = .normal
+                saveVersion("Link explanation")
+            } catch {
+                fail(error)
+            }
+            linkStatus = ""
+        }
+    }
 
     func exportDocument() {
         do {

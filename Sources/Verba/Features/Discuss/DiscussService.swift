@@ -6,12 +6,10 @@ import Foundation
 struct DiscussReply: Equatable, Sendable {
     let text: String
     let sources: [ResearchSource]
-    /// Set when the answer wasn't backed by web sources, so the reader knows how much to trust it.
+
     let note: String?
 }
 
-/// Formats conversation history, research findings, optional draft text, and the new voice message
-/// within the on-device model's context budget.
 enum DiscussContextFormatter {
     struct Budget {
         let historyCharacters: Int
@@ -31,8 +29,6 @@ enum DiscussContextFormatter {
         )
     }
 
-    /// Only the conversation and the latest message go to the search planner. The person's own draft never does,
-    /// because the planner's output becomes a search query that leaves this Mac.
     static func planningInput(message: String, history: [DiscussionTurn]) -> String {
         var sections: [String] = []
         let recent = formatHistory(history, maxCharacters: 1_200)
@@ -122,8 +118,6 @@ enum DiscussContextFormatter {
     }
 }
 
-/// Researches the topic first, then sends conversation history, research notes, and the spoken message
-/// to Verba for a concise, 7-C's response.
 @MainActor
 struct DiscussService {
     let assistant: any WritingAssistant
@@ -169,7 +163,6 @@ struct DiscussService {
         )
     }
 
-    /// With web research off, nothing leaves this Mac, so the planner and the lookups are skipped entirely.
     private func gatherResearch(
         for message: String,
         history: [DiscussionTurn],

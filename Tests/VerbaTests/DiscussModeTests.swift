@@ -42,7 +42,6 @@ private final class RecordingDiscussAssistant: WritingAssistant {
     }
 }
 
-/// Fails to answer until told otherwise, to test that a spoken question is never lost.
 @MainActor
 private final class FlakyAssistant: WritingAssistant {
     var shouldFail = true
@@ -71,7 +70,7 @@ private struct DiagramStub: WritingAssistant {
     }
 }
 
-private struct StubArticleFetcher: ArticleFetching {
+private struct DiscussArticleFetcher: ArticleFetching {
     var htmlByURL: [URL: String] = [:]
 
     func html(from url: URL) async throws -> String {
@@ -108,13 +107,14 @@ private func makeDefaults() throws -> UserDefaults {
 private func makeModel(
     speech: LiveSpeechSession,
     assistant: WritingAssistant,
+    articleFetcher: any ArticleFetching = DiscussArticleFetcher(),
     research: any ResearchFetching = StubResearchFetcher(),
     defaults: UserDefaults
 ) -> ComposerViewModel {
     ComposerViewModel(
         liveSpeech: speech,
         writingAssistant: assistant,
-        articleFetcher: StubArticleFetcher(),
+        articleFetcher: articleFetcher,
         researchFetcher: research,
         defaults: defaults
     )
@@ -136,8 +136,6 @@ private func dictateTurn(in model: ComposerViewModel) async {
     model.stopRecording()
     await waitUntilIdle(model)
 }
-
-// MARK: - In the app
 
 @Test("Discuss mode keeps voice input out of the draft, stays in Discuss mode, and sends history on follow-up")
 @MainActor
@@ -329,4 +327,61 @@ func failedVisualizePreservesExistingDiagram() async throws {
     model.clear()
     #expect(model.diagram == nil)
     #expect(initialRevision == 1)
+}
+
+@Test("In Discuss mode, submitLink reads the link into the conversation history instead of the draft")
+@MainActor
+func submitLinkInDiscussModeAppendsToConversation() async throws {
+    let url = try #require(URL(string: "https://example.com/post"))
+    let assistant = RecordingDiscussAssistant()
+    let research = StubResearchFetcher()
+    let fetcher = DiscussArticleFetcher(htmlByURL: [
+        url: "<html><head><title>Example Post</title></head><body><article><p>"
+            + "Solar cells convert sunlight into electricity cleanly."
+            + "</p></article></body></html>",
+    ])
+    let model = makeModel(
+        speech: QueueSpeech(transcripts: []),
+        assistant: assistant,
+        articleFetcher: fetcher,
+        research: research,
+        defaults: try makeDefaults()
+    )
+    model.text = "Normal draft"
+    model.mode = .discuss
+
+    model.submitLink("https://example.com/post")
+    await waitUntilIdle(model)
+
+    #expect(model.text == "Normal draft")
+    #expect(model.mode == .discuss)
+    #expect(model.discussion.map(\.role) == [.user, .assistant])
+    #expect(model.discussion.first?.text == "https://example.com/post")
+    #expect(model.discussion.last?.sources == [ResearchSource(title: "Example Post", url: url)])
+    #expect(await research.queries.isEmpty)
+}
+
+@Test("In Discuss mode, toggleVoice records only into the discussion history")
+@MainActor
+func toggleVoiceInDiscussModeStaysInDiscuss() async throws {
+    let assistant = RecordingDiscussAssistant()
+    assistant.planReply = "NONE"
+    let model = makeModel(
+        speech: QueueSpeech(transcripts: ["Explain black holes"]),
+        assistant: assistant,
+        defaults: try makeDefaults()
+    )
+    model.text = "My essay"
+    model.mode = .discuss
+
+    model.toggleVoice()
+    for _ in 0 ..< 100 where model.discussDraftText.isEmpty {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    model.toggleVoice()
+    await waitUntilIdle(model)
+
+    #expect(model.text == "My essay")
+    #expect(model.mode == .discuss)
+    #expect(model.discussion.map(\.text) == ["Explain black holes", assistant.discussReply])
 }

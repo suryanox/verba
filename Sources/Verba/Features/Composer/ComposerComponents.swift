@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Hover and press feedback shared by every button in the toolbar and header.
 struct DockHover: ViewModifier {
     let theme: ComposerTheme
     var isPressed = false
@@ -26,7 +25,6 @@ struct DockHover: ViewModifier {
     }
 }
 
-/// The card surface shared by the prompt, activity and error cards: one place to tune radius, border and shadow.
 struct FloatingCardStyle: ViewModifier {
     let theme: ComposerTheme
     var verticalPadding: CGFloat = 10
@@ -59,7 +57,6 @@ struct DockButtonStyle: ButtonStyle {
     }
 }
 
-/// Icon with an optional title. Shows a small spinner while its action is running.
 struct DockLabel: View {
     let title: String
     let icon: String
@@ -90,7 +87,6 @@ struct DockLabel: View {
     }
 }
 
-/// Animated bars shown while the microphone is open.
 struct WaveformView: View {
     let color: Color
 
@@ -109,7 +105,6 @@ struct WaveformView: View {
     }
 }
 
-/// Empty-state prompt aligned with the native editor's centered reading column.
 struct EditorPlaceholder: View {
     let theme: ComposerTheme
     let fontSize: CGFloat

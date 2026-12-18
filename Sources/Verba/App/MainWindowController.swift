@@ -27,8 +27,6 @@ final class MainWindowController: NSWindowController {
         window.titlebarSeparatorStyle = .none
         window.isMovableByWindowBackground = true
 
-        // An empty unified toolbar makes the title bar taller, which centers the traffic lights
-        // inside the 52pt header drawn by ComposerView.
         window.toolbar = NSToolbar(identifier: "VerbaToolbar")
         window.toolbarStyle = .unified
 
@@ -47,8 +45,6 @@ final class MainWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// A comfortable size that scales with the screen but never fills it: about 70% of the width and 82% of
-    /// the height, kept between 1000x740 and 1240x860.
     private static func defaultSize() -> NSSize {
         let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
         return NSSize(

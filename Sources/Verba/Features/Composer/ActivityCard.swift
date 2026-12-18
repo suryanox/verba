@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A floating card with an icon, a small label, a message, and a spinner. Used while the AI is working.
 struct ActivityCard: View {
     let theme: ComposerTheme
     let icon: String

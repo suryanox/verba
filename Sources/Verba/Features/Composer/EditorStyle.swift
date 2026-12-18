@@ -21,8 +21,6 @@ enum NativeTextEditorActions {
     }
 }
 
-/// Everything the editor needs to draw itself. Compared by value (not object identity) so the editor
-/// only restyles when something really changed. Restyling on every keystroke would disturb undo.
 struct EditorStyle: Equatable {
     var font: NSFont
     var textColor: NSColor

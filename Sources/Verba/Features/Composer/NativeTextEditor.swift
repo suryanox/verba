@@ -8,11 +8,11 @@ struct NativeTextEditor: NSViewRepresentable {
     var diagram: DiagramContent?
     var diagramRevision = 0
     var onDismissDiagram: () -> Void = {}
-    /// While true, all programmatic text changes are merged into one undo step.
+
     var isDictating = false
-    /// Called when the person types, pastes, or otherwise edits the text themselves.
+
     var onUserEdit: () -> Void = {}
-    /// Height of the header and of the controls floating over the text, where the I-beam cursor should not show.
+
     var topChromeHeight: CGFloat = 0
     var bottomChromeHeight: CGFloat = 0
 
@@ -56,7 +56,7 @@ struct NativeTextEditor: NSViewRepresentable {
         coordinator.lastDiagramRevision = diagramRevision
 
         if textView.string != text {
-            // Replace through the text system so the change lands on the undo stack.
+
             coordinator.isApplyingExternalChange = true
             textView.replaceAll(with: text)
             coordinator.isApplyingExternalChange = false
@@ -134,7 +134,7 @@ struct NativeTextEditor: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
-            // Skip echoes of changes that came from the model, to avoid writing state during a view update.
+
             guard !isApplyingExternalChange, let textView = notification.object as? NativeTextView else { return }
             parent.text = textView.string
             parent.onUserEdit()
@@ -175,7 +175,6 @@ private extension NSTextView {
     }
 }
 
-/// Keeps the text view at least as tall as the visible area and any inline diagram so scrolling stays smooth.
 private final class EditorScrollView: NSScrollView {
     override func layout() {
         super.layout()
@@ -206,7 +205,6 @@ private final class NativeTextView: NSTextView {
         relayoutDiagram()
     }
 
-    /// Keeps the text cursor (I-beam) away from the header and toolbar that float over the text.
     func updateCursorInsets(top: CGFloat, bottom: CGFloat) {
         guard top != topCursorInset || bottom != bottomCursorInset else { return }
         topCursorInset = top
@@ -338,7 +336,6 @@ private final class NativeTextView: NSTextView {
         return topInset + 24
     }
 
-    /// Centers the text in a fixed-width reading column.
     private func updateHorizontalInset() {
         let horizontal = max(28, (bounds.width - columnWidth) / 2)
         guard abs(textContainerInset.width - horizontal) > 0.5 else { return }

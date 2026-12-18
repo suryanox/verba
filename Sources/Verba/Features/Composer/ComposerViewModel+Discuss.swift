@@ -2,13 +2,11 @@ import AppKit
 import Foundation
 
 extension ComposerViewModel {
-    /// True when the last thing said got no answer, such as after an error. The thread then offers to try again.
+
     var canRetryDiscussion: Bool {
         !isBusy && !isRecording && discussion.last?.role == .user
     }
 
-    /// Adds a spoken message to the thread straight away, so it is never lost if the answer fails,
-    /// then researches and replies. The history sent along does not include this message twice.
     func sendDiscussionMessage(_ message: String) {
         discussDraftText = ""
         guard !message.isEmpty else { return }
@@ -18,7 +16,15 @@ extension ComposerViewModel {
         requestDiscussionReply(to: message, after: priorTurns)
     }
 
-    /// Asks again for the last message, without repeating it in the history.
+    func discussLink(_ input: String) {
+        guard !isBusy, !isRecording else { return }
+        guard let url = ArticleURL.parse(input) else {
+            fail(ArticleError.invalidURL)
+            return
+        }
+        sendDiscussionMessage(url.absoluteString)
+    }
+
     func retryDiscussion() {
         guard canRetryDiscussion, let last = discussion.last else { return }
         requestDiscussionReply(to: last.text, after: Array(discussion.dropLast()))
@@ -86,7 +92,6 @@ extension ComposerViewModel {
         saveVersion("Discussion note")
     }
 
-    /// Turns any draft or discussion reply into a Whiteboard + Mermaid diagram.
     func visualize(_ sourceText: String, fallbackTitle: String = "Flow Diagram") {
         let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isBusy, !isRecording else { return }

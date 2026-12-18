@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Popover with appearance controls. Everything here persists between launches.
 struct ComposerSettingsView: View {
     @ObservedObject var preferences: ComposerPreferences
 
@@ -78,7 +77,6 @@ struct ComposerSettingsView: View {
         .preferredColorScheme(theme.isDark ? .dark : .light)
     }
 
-    /// A sample line in the current typeface, size and spacing, so changes can be judged live.
     private var preview: some View {
         Text("The quick brown fox jumps over the lazy dog.")
             .font(.system(size: min(preferences.fontSize, 22), design: preferences.font.swiftUIDesign))

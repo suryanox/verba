@@ -1,6 +1,5 @@
 import AppKit
 
-/// Standard macOS menu bar so Cut, Copy, Paste, Select All, Find, and Quit work from the keyboard.
 @MainActor
 enum AppMenu {
     static func install() {

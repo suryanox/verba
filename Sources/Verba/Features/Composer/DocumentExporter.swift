@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 enum DocumentExporter {
-    /// Asks where to save, then writes the text as a plain .txt file. Does nothing if the person cancels.
+
     static func export(text: String, title: String) throws {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
@@ -16,7 +16,6 @@ enum DocumentExporter {
         try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    /// Asks where to save, then writes the image as a PNG file. Does nothing if the person cancels.
     static func exportPNG(image: NSImage, title: String) throws {
         guard let tiff = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiff),
