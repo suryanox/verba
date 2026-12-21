@@ -165,8 +165,8 @@ func teacherPromptRules() {
     let teacher = builder.prompt(for: .explainArticle, text: "Some article")
     let notes = builder.prompt(for: .condenseNotes, text: "Some part")
 
-    #expect(teacher.contains("old-school teacher"))
-    #expect(teacher.contains("complete beginner"))
+    #expect(teacher.contains("engineering teacher"))
+    #expect(teacher.contains("smart beginner"))
     #expect(teacher.contains("Never invent details"))
     #expect(teacher.contains("Some article"))
     #expect(notes.contains("at most 8 bullets"))

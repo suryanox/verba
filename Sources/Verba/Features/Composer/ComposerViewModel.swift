@@ -38,10 +38,6 @@ final class ComposerViewModel: ObservableObject {
 
     @Published var linkStatus = ""
 
-    @Published var diagram: DiagramContent?
-
-    @Published private(set) var diagramRevision = 0
-
     @Published private(set) var errorOpensSettings = false
 
     @Published var discussion: [DiscussionTurn] = []
@@ -270,9 +266,6 @@ final class ComposerViewModel: ObservableObject {
         phase = newPhase
     }
 
-    func bumpDiagramRevision() {
-        diagramRevision += 1
-    }
 
     func fail(_ error: Error, opensSettings: Bool = false) {
         errorOpensSettings = opensSettings
@@ -300,7 +293,6 @@ final class ComposerViewModel: ObservableObject {
         recordingGeneration += 1
         saveVersion("Before clear")
         text = ""
-        diagram = nil
         liveSpeech.stop()
         baseText = ""
         phase = .ready

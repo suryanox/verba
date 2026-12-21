@@ -27,7 +27,7 @@ struct ComposerView: View {
 
     private var bottomChromeHeight: CGFloat {
         let controls: CGFloat = !isDiscussing && model.hasContent ? 148 : 88
-        var hasStatusCard = model.isPromptActive || model.isLinkActive || model.phase == .enhancing(.makeDiagram)
+        var hasStatusCard = model.isPromptActive || model.isLinkActive
         if case .error = model.phase { hasStatusCard = true }
         return controls + (hasStatusCard ? 84 : 0)
     }
@@ -58,7 +58,6 @@ struct ComposerView: View {
                 errorBanner
                 promptCard
                 linkCard
-                diagramCard
                 bottomControls
             }
             .padding(.horizontal, 24)
@@ -101,17 +100,13 @@ struct ComposerView: View {
         NativeTextEditor(
             text: $model.text,
             style: editorStyle,
-            theme: theme,
-            diagram: model.diagram,
-            diagramRevision: model.diagramRevision,
-            onDismissDiagram: { model.dismissDiagram() },
             isDictating: model.isRecording && !isDiscussing,
             onUserEdit: { model.exitMode() },
             topChromeHeight: isDiscussing ? 100_000 : (isChromeHidden ? 0 : 52),
             bottomChromeHeight: isChromeHidden ? 0 : bottomChromeHeight
         )
         .overlay {
-            if model.text.isEmpty, model.diagram == nil, !isDiscussing {
+            if model.text.isEmpty, !isDiscussing {
                 EditorPlaceholder(
                     theme: theme,
                     fontSize: preferences.fontSize,
@@ -183,19 +178,6 @@ struct ComposerView: View {
                 icon: "graduationcap",
                 label: "LEARNING",
                 message: model.linkStatus.isEmpty ? "Reading the page…" : model.linkStatus
-            )
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-
-    @ViewBuilder
-    private var diagramCard: some View {
-        if model.phase == .enhancing(.makeDiagram) {
-            ActivityCard(
-                theme: theme,
-                icon: "rectangle.on.rectangle",
-                label: "DIAGRAM",
-                message: "Drawing whiteboard diagram…"
             )
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

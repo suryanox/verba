@@ -13,9 +13,6 @@ struct ArticleExplanation: Equatable {
         return "\(heading)\n\(url.absoluteString)\n\n\(lesson?.formatted() ?? text)"
     }
 
-    var diagram: DiagramContent? {
-        lesson.flatMap { DiagramContent(lesson: $0, fallbackTitle: title) }
-    }
 }
 
 enum ArticleURL {

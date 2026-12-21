@@ -27,15 +27,6 @@ struct DiscussView: View {
                             turnView(turn)
                         }
 
-                        if let diagram = model.diagram {
-                            InlineWhiteboardCard(
-                                content: diagram,
-                                theme: theme,
-                                width: min(preferences.column.width, 640),
-                                onDismiss: { model.dismissDiagram() }
-                            )
-                        }
-
                         if model.phase == .enhancing(.discuss) {
                             researchCard
                         } else if model.isRecording {
@@ -65,9 +56,6 @@ struct DiscussView: View {
                 scrollToBottom(proxy)
             }
             .onChange(of: model.isRecording) { _, _ in
-                scrollToBottom(proxy)
-            }
-            .onChange(of: model.diagramRevision) { _, _ in
                 scrollToBottom(proxy)
             }
         }
@@ -218,16 +206,6 @@ struct DiscussView: View {
             .buttonStyle(DockButtonStyle(theme: theme))
             .help("Add reply to Write draft")
 
-            Button {
-                model.visualize(turn.text, fallbackTitle: "Discussion Diagram")
-            } label: {
-                Image(systemName: "pencil.and.scribble")
-                    .font(.system(size: 11, weight: .medium))
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(DockButtonStyle(theme: theme))
-            .disabled(model.isBusy || model.isRecording)
-            .help("Draw a whiteboard & Mermaid diagram from this reply")
         }
     }
 

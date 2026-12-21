@@ -14,8 +14,6 @@ struct WritingPromptBuilder {
             return researchPlanPrompt(for: text)
         case .discuss:
             return discussPrompt(for: text)
-        case .makeDiagram:
-            return diagramPrompt(for: text)
         case .improveGrammar:
             instruction = "Correct grammar, spelling, punctuation, and awkward phrasing."
         case .professionalize:
@@ -69,31 +67,31 @@ struct WritingPromptBuilder {
 
     private func teacherPrompt(for article: String) -> String {
         """
-        You are an old-school teacher explaining an article to a complete beginner who knows nothing about \
-        the subject.
+        You are a patient engineering teacher explaining a technical article to a smart beginner.
+        Make the underlying idea understandable, not merely a shorter version of the source.
 
         Answer in exactly this format, in plain text with no markdown symbols:
 
         Title: three to six words naming the subject
-        About: one or two short sentences saying what this is really about and why it matters.
+        About: two or three short sentences explaining the problem, the core idea, and why it matters.
         How:
-        - three to five short steps, in order, showing how they did it or how it works
+        - four to six short steps, in order, showing how the system, method, or experiment works
         Results:
-        - two to four short lines saying what they found or what came out of it
+        - two to five short lines saying what they found, measured, shipped, or changed
         Headline: the single most important result in under eight words, with numbers if the article has them
-        Diagram: three to five very short step names (two to four words each) separated by ">" \
-        (optionally prefix steps with [Trigger], [API], [Decision], [Store], or [Output], and label edges with -[why]->)
 
         Rules:
         - Teach the idea itself. Never write "this article", "the author", "the text", or "the piece".
-        - Use short, plain words. Explain any technical word the first time you use it.
-        - Put one simple everyday comparison inside About or How.
+        - For engineering topics, name the important components, data flow, interfaces, algorithms, or constraints
+          that the source actually describes. Explain each technical word the first time you use it.
+        - Include one concrete example or everyday comparison inside About or How.
+        - Call out an important tradeoff, failure mode, or limitation when the source states one.
+        - Keep cause and effect explicit: say why each step happens and what it produces.
         - No hype, no filler, no buzzwords, no opinions.
         - Use only facts found below. Never invent details or numbers.
         - If the article does not say how it was done, or what the results were, write "Not stated." \
         for that part instead of guessing.
-        - The Diagram steps must follow the same order as the How steps.
-        - Keep the whole answer under 170 words.
+        - Keep the whole answer under 320 words.
 
         Article:
         \(article)
@@ -145,28 +143,4 @@ struct WritingPromptBuilder {
         """
     }
 
-    private func diagramPrompt(for text: String) -> String {
-        """
-        Turn the notes below into a clean, accurate visual flow diagram.
-
-        Answer in exactly this format, in plain text with no markdown symbols:
-
-        Title: three to six words naming the system or process
-        About: one short sentence summarizing what this flow does.
-        How:
-        - three to six short steps, in exact execution or logical order
-        Results:
-        - one to three key outcomes or invariants (or "Not stated.")
-        Headline: the single main outcome in under eight words (or "Not stated.")
-        Diagram: three to six short step names (two to four words each) separated by " > " or " -[short label]-> ". \
-        Prefix steps with [Trigger], [API], [Process], [Decision], [Store], or [Output] when applicable.
-
-        Rules:
-        - Use only facts present in the text below. Never invent components or metrics.
-        - Keep step labels crisp and specific.
-
-        Text:
-        \(text)
-        """
-    }
 }

@@ -16,7 +16,6 @@ enum WritingAction: Equatable, Sendable {
 
     case discuss
 
-    case makeDiagram
 }
 
 extension WritingAction {
@@ -32,7 +31,6 @@ extension WritingAction {
         case .explainArticle: "link explanation"
         case .planResearch: "research"
         case .discuss: "discussion"
-        case .makeDiagram: "diagram"
         }
     }
 }

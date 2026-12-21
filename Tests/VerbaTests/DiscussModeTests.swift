@@ -61,15 +61,6 @@ private final class FlakyAssistant: WritingAssistant {
     }
 }
 
-@MainActor
-private struct DiagramStub: WritingAssistant {
-    let reply: String
-
-    func transform(_ text: String, using action: WritingAction) async throws -> String {
-        action == .makeDiagram ? reply : text
-    }
-}
-
 private struct DiscussArticleFetcher: ArticleFetching {
     var htmlByURL: [URL: String] = [:]
 
@@ -257,6 +248,8 @@ func draftContextIsOptInAndNeverPlanned() async throws {
     #expect(!planInput.contains("Secret draft paragraph"))
 }
 
+/* Diagramming was removed. */
+/*
 @Test("ComposerViewModel visualize generates a diagram from any text or discussion reply")
 @MainActor
 func visualizeBuildsDiagramFromText() async throws {
@@ -328,6 +321,7 @@ func failedVisualizePreservesExistingDiagram() async throws {
     #expect(model.diagram == nil)
     #expect(initialRevision == 1)
 }
+*/
 
 @Test("In Discuss mode, submitLink reads the link into the conversation history instead of the draft")
 @MainActor

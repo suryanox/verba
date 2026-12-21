@@ -52,12 +52,6 @@ extension ComposerViewModel {
                     self?.linkStatus = status
                 }
                 append(result.formatted)
-                if let built = result.diagram {
-                    diagram = built
-                    bumpDiagramRevision()
-                } else {
-                    diagram = nil
-                }
                 setPhase(.ready)
                 mode = .normal
                 saveVersion("Link explanation")
@@ -74,10 +68,6 @@ extension ComposerViewModel {
         } catch {
             fail(error)
         }
-    }
-
-    func dismissDiagram() {
-        diagram = nil
     }
 
     func dismissError() {

@@ -92,38 +92,4 @@ extension ComposerViewModel {
         saveVersion("Discussion note")
     }
 
-    func visualize(_ sourceText: String, fallbackTitle: String = "Flow Diagram") {
-        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isBusy, !isRecording else { return }
-        setPhase(.enhancing(.makeDiagram))
-
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let raw = try await writingAssistant.transform(trimmed, using: .makeDiagram)
-                let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let lesson = ArticleLesson.parse(cleaned),
-                   let built = DiagramContent(lesson: lesson, fallbackTitle: fallbackTitle) {
-                    diagram = built
-                    bumpDiagramRevision()
-                    setPhase(.ready)
-                } else {
-                    fail(DiagramError.notEnoughSteps)
-                }
-            } catch {
-                fail(error)
-            }
-        }
-    }
-}
-
-enum DiagramError: Error, Equatable, LocalizedError {
-    case notEnoughSteps
-
-    var errorDescription: String? {
-        switch self {
-        case .notEnoughSteps:
-            "Couldn't extract enough connected steps to draw a diagram from this text."
-        }
-    }
 }
