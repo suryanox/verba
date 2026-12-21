@@ -53,3 +53,23 @@ func lessonIsFormatted() throws {
     #expect(text.contains("What they found\n- It found 94% of tumors."))
     #expect(!text.contains("Diagram"))
 }
+
+@Test("Technical details and tradeoffs are preserved")
+func lessonKeepsEngineeringDetails() throws {
+    let lesson = try #require(ArticleLesson.parse("""
+    About: A renderer rewrite.
+    How:
+    - Route traffic gradually.
+    Technical details:
+    - Requests use typed stages.
+    Results:
+    - CPU fell by half.
+    Tradeoffs:
+    - Both systems had to remain compatible.
+    """))
+
+    #expect(lesson.details == ["Requests use typed stages."])
+    #expect(lesson.tradeoffs == ["Both systems had to remain compatible."])
+    #expect(lesson.formatted().contains("Technical details\n- Requests use typed stages."))
+    #expect(lesson.formatted().contains("Tradeoffs and limits\n- Both systems had to remain compatible."))
+}

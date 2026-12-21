@@ -169,7 +169,10 @@ func teacherPromptRules() {
     #expect(teacher.contains("smart beginner"))
     #expect(teacher.contains("Never invent details"))
     #expect(teacher.contains("Some article"))
-    #expect(notes.contains("at most 8 bullets"))
+    #expect(notes.contains("at most 14 bullets"))
+    #expect(teacher.contains("Technical details:"))
+    #expect(teacher.contains("Tradeoffs:"))
+    #expect(teacher.contains("under 650 words"))
 }
 
 @Test("Explaining a link adds the title, the link, and the lesson to the document")

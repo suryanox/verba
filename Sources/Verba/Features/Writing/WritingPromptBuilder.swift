@@ -52,12 +52,14 @@ struct WritingPromptBuilder {
 
     private func notesPrompt(for part: String) -> String {
         """
-        Below is one part of a longer article. Write short bullet notes of its key facts and ideas.
+        Below is one part of a longer engineering article. Extract factual notes for another teacher to use.
 
-        Pay most attention to three things: what the work is about, how it was done (the method or steps), \
-        and what was found (results, numbers, outcomes).
+        Preserve exact numbers, dates, names, component names, algorithms, interfaces, architecture choices, \
+        failure modes, tradeoffs, and causal relationships. Keep technical details that explain how the system \
+        works, not just the headline result.
 
-        Use at most 8 bullets, each one short line starting with "- ".
+        Use at most 14 bullets, each one or two short lines starting with "- ". Do not repeat a fact unless the \
+        second mention adds a different mechanism or consequence.
         Only use what the text says. Do not add outside knowledge, opinions, or commentary.
 
         Text:
@@ -75,23 +77,30 @@ struct WritingPromptBuilder {
         Title: three to six words naming the subject
         About: two or three short sentences explaining the problem, the core idea, and why it matters.
         How:
-        - four to six short steps, in order, showing how the system, method, or experiment works
+        - six to ten distinct steps, in order, showing the implementation or experiment from input to outcome
+        Technical details:
+        - five to ten concrete details about components, data flow, interfaces, algorithms, architecture, or safeguards
         Results:
-        - two to five short lines saying what they found, measured, shipped, or changed
+        - four to eight concrete findings, metrics, dates, scale figures, or observed outcomes
+        Tradeoffs:
+        - two to five limitations, risks, costs, compatibility constraints, or deliberate compromises
         Headline: the single most important result in under eight words, with numbers if the article has them
 
         Rules:
         - Teach the idea itself. Never write "this article", "the author", "the text", or "the piece".
-        - For engineering topics, name the important components, data flow, interfaces, algorithms, or constraints
-          that the source actually describes. Explain each technical word the first time you use it.
+        - For engineering topics, name the important components, data flow, interfaces, algorithms, constraints,
+          tests, and rollout mechanisms that the source actually describes. Explain each technical word the first
+          time you use it.
         - Include one concrete example or everyday comparison inside About or How.
         - Call out an important tradeoff, failure mode, or limitation when the source states one.
         - Keep cause and effect explicit: say why each step happens and what it produces.
+        - Every How step must add a new phase. Do not repeat a result as a step. Put implementation details in
+          Technical details and metrics or outcomes in Results.
         - No hype, no filler, no buzzwords, no opinions.
         - Use only facts found below. Never invent details or numbers.
         - If the article does not say how it was done, or what the results were, write "Not stated." \
         for that part instead of guessing.
-        - Keep the whole answer under 320 words.
+        - Keep the whole answer under 650 words.
 
         Article:
         \(article)

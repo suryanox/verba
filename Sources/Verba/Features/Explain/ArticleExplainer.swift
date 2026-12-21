@@ -68,6 +68,8 @@ enum ArticleChunker {
 struct ArticleExplainer {
     static let chunkCharacters = 5_000
     static let maxChunks = 8
+    // Keep room for the teaching prompt so the complete model input stays below the 8K-character limit.
+    static let materialCharacters = 6_000
     static let minimumCharacters = 400
 
     let fetcher: any ArticleFetching
@@ -97,6 +99,32 @@ struct ArticleExplainer {
             progress("Understanding part \(index + 1) of \(used.count)…")
             notes.append(try await assistant.transform(chunk, using: .condenseNotes))
         }
-        return String(notes.joined(separator: "\n\n").prefix(Self.chunkCharacters))
+        return compactNotes(notes, maxCharacters: Self.materialCharacters)
+    }
+
+    private func compactNotes(_ notes: [String], maxCharacters: Int) -> String {
+        let lines = notes.map { note in
+            note.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+        var selected: [String] = []
+        var lineIndex = 0
+
+        while selected.joined(separator: "\n").count < maxCharacters {
+            var addedLine = false
+            for noteLines in lines where lineIndex < noteLines.count {
+                let candidate = noteLines[lineIndex]
+                let proposed = selected.isEmpty
+                    ? candidate
+                    : selected.joined(separator: "\n") + "\n" + candidate
+                guard proposed.count <= maxCharacters else { return proposed == candidate ? "" : selected.joined(separator: "\n") }
+                selected.append(candidate)
+                addedLine = true
+            }
+            guard addedLine else { break }
+            lineIndex += 1
+        }
+        return selected.joined(separator: "\n")
     }
 }

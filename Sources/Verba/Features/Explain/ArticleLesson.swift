@@ -4,12 +4,14 @@ struct ArticleLesson: Equatable {
     let about: String
     let how: [String]
     let results: [String]
+    let details: [String]
+    let tradeoffs: [String]
     var title = ""
     var headline = ""
 
     private static let notStated = "Not stated."
 
-    private enum Section: Hashable { case title, about, how, results, headline }
+    private enum Section: Hashable { case title, about, how, details, results, tradeoffs, headline }
 
     static func parse(_ text: String) -> ArticleLesson? {
         var sections: [Section: [String]] = [:]
@@ -28,12 +30,16 @@ struct ArticleLesson: Equatable {
 
         let about = (sections[.about] ?? []).joined(separator: " ")
         let how = items(sections[.how] ?? [])
+        let details = items(sections[.details] ?? [])
         let results = items(sections[.results] ?? [])
-        guard !about.isEmpty, !how.isEmpty || !results.isEmpty else { return nil }
+        let tradeoffs = items(sections[.tradeoffs] ?? [])
+        guard !about.isEmpty, !how.isEmpty || !details.isEmpty || !results.isEmpty else { return nil }
         return ArticleLesson(
             about: about,
             how: how,
             results: results,
+            details: details,
+            tradeoffs: tradeoffs,
             title: oneLine(sections[.title]),
             headline: oneLine(sections[.headline])
         )
@@ -46,8 +52,9 @@ struct ArticleLesson: Equatable {
     private static func header(in line: String) -> (section: Section, rest: String)? {
         let lowered = line.lowercased()
         let labels: [(String, Section)] = [
-            ("title", .title), ("about", .about), ("how", .how),
-            ("results", .results), ("result", .results), ("headline", .headline)
+            ("title", .title), ("about", .about), ("how", .how), ("technical details", .details),
+            ("details", .details), ("results", .results), ("result", .results),
+            ("tradeoffs", .tradeoffs), ("trade-offs", .tradeoffs), ("headline", .headline)
         ]
         for (label, section) in labels where lowered.hasPrefix(label + ":") {
             return (section, String(line.dropFirst(label.count + 1)).trimmingCharacters(in: .whitespaces))
@@ -76,8 +83,14 @@ struct ArticleLesson: Equatable {
     func formatted() -> String {
         var lines = ["What it's about", about, "", "How it works"]
         lines += how.isEmpty ? [Self.notStated] : how.enumerated().map { "\($0.offset + 1). \($0.element)" }
+        if !details.isEmpty {
+            lines += ["", "Technical details"] + details.map { "- " + $0 }
+        }
         lines += ["", "What they found"]
         lines += results.isEmpty ? [Self.notStated] : results.map { "- " + $0 }
+        if !tradeoffs.isEmpty {
+            lines += ["", "Tradeoffs and limits"] + tradeoffs.map { "- " + $0 }
+        }
         return lines.joined(separator: "\n")
     }
 }

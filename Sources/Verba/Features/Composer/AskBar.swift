@@ -23,6 +23,10 @@ struct AskAndExplainBar: View {
         DockGroup(theme: theme) {
             discussToggle
 
+            if model.isDiscussMode {
+                resetDiscussionButton
+            }
+
             DockDivider(theme: theme)
 
             DictationButton(model: model, theme: theme, showTitle: true)
@@ -38,6 +42,20 @@ struct AskAndExplainBar: View {
             }
             submittedLink = false
         }
+    }
+
+    private var resetDiscussionButton: some View {
+        Button {
+            model.clearDiscussion()
+        } label: {
+            Label("Reset", systemImage: "arrow.counterclockwise")
+                .font(.system(size: 12.5, weight: .medium))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 34)
+        }
+        .buttonStyle(DockButtonStyle(theme: theme))
+        .disabled(model.isBusy || model.isRecording || model.discussion.isEmpty)
+        .help("Reset Discuss history")
     }
 
     private var discussToggle: some View {
